@@ -31,7 +31,7 @@ const nav = [
   ["/admin/rooms", "nav.rooms", DoorOpen],
   ["/admin/pricing-plans", "nav.pricingPlans", Tag],
   ["/admin/bookings", "nav.bookings", CalendarDays],
-  // ["/admin/payments", "nav.payments", CreditCard],
+  ["/admin/payments", "nav.payments", CreditCard],
   ["/admin/users", "nav.users", Users],
   ["/admin/analytics", "nav.analytics", BarChart3],
   ["/admin/audit-logs", "nav.auditLogs", History],
@@ -44,7 +44,10 @@ export function MainLayout({ children }: { children: ReactNode }) {
   const loc = useLocation();
   const navigate = useNavigate();
   const [notifOpen, setNotifOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
+  const userMenuRef = useRef<HTMLDivElement>(null);
 
   const userName = localStorage.getItem("user_name") || "Admin";
   const userRole = localStorage.getItem("user_role") || "ADMIN";
@@ -81,14 +84,20 @@ export function MainLayout({ children }: { children: ReactNode }) {
       if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
         setNotifOpen(false);
       }
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
+        setUserMenuOpen(false);
+      }
     };
-    if (notifOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
-    }
+    document.addEventListener("mousedown", handleClickOutside);
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
     };
-  }, [notifOpen]);
+  }, []);
+
+  // Close mobile drawer on route change
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [loc.pathname]);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
@@ -114,7 +123,18 @@ export function MainLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className={`app ${dark ? "dark" : ""}`}>
-      <aside className={`sidebar ${sidebarCollapsed ? "collapsed" : ""}`}>
+      {/* Mobile Drawer Overlay */}
+      {mobileOpen && (
+        <div
+          className="mobile-overlay"
+          onClick={() => setMobileOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      <aside
+        className={`sidebar ${sidebarCollapsed ? "collapsed" : ""} ${mobileOpen ? "mobile-open" : ""}`}
+      >
         <div className="brand">
           <div className="brandmark">H</div>
           <div className="brand-copy">
@@ -122,7 +142,7 @@ export function MainLayout({ children }: { children: ReactNode }) {
             <span>{t("adminConsole")}</span>
           </div>
         </div>
-        <button className="collapse" onClick={toggleSidebar} aria-label="menu">
+        <button className="collapse" onClick={toggleSidebar} aria-label="Toggle sidebar">
           <Menu size={18} />
         </button>
         <nav>
@@ -130,7 +150,10 @@ export function MainLayout({ children }: { children: ReactNode }) {
             <button
               key={to}
               className={loc.pathname === to ? "active" : ""}
-              onClick={() => navigate(to)}
+              onClick={() => {
+                navigate(to);
+                setMobileOpen(false);
+              }}
               title={sidebarCollapsed ? t(key) : undefined}
             >
               <Icon size={18} />
@@ -138,7 +161,7 @@ export function MainLayout({ children }: { children: ReactNode }) {
             </button>
           ))}
         </nav>
-        {!sidebarCollapsed && (
+        {!sidebarCollapsed ? (
           <div className="sidebar-bottom">
             <button onClick={() => navigate("/admin/audit-logs")}>
               <Settings size={18} />
@@ -155,18 +178,36 @@ export function MainLayout({ children }: { children: ReactNode }) {
               </button>
             </div>
           </div>
+        ) : (
+          /* Collapsed: show only logout icon at bottom */
+          <div className="sidebar-bottom" style={{ marginTop: "auto", paddingTop: 8 }}>
+            <button onClick={signOut} title={t("auth.logout", "Đăng xuất")}>
+              <LogOut size={18} />
+            </button>
+          </div>
         )}
       </aside>
       <main className="main">
         <header>
-          <div className="crumb">
-            {t("brand")} <span>/</span>{" "}
-            {nav.find((n) => n[0] === loc.pathname)
-              ? t(nav.find((n) => n[0] === loc.pathname)![1])
-              : t("nav.dashboard")}
+          <div style={{ display: "flex", alignItems: "center" }}>
+            {/* Mobile Hamburger Button */}
+            <button
+              className="icon-btn mobile-menu-btn"
+              onClick={() => setMobileOpen(!mobileOpen)}
+              aria-label="Open navigation menu"
+              title="Menu"
+            >
+              <Menu size={20} />
+            </button>
+            <div className="crumb">
+              {t("brand")} <span>/</span>{" "}
+              {nav.find((n) => n[0] === loc.pathname)
+                ? t(nav.find((n) => n[0] === loc.pathname)![1])
+                : t("nav.dashboard")}
+            </div>
           </div>
           <div className="header-actions">
-            <div className="notif-wrapper" ref={notifRef} style={{ position: "relative" }}>
+            <div className="notif-wrapper" ref={notifRef}>
               <button
                 className="icon-btn"
                 onClick={() => setNotifOpen(!notifOpen)}
@@ -197,23 +238,7 @@ export function MainLayout({ children }: { children: ReactNode }) {
               </button>
 
               {notifOpen && (
-                <div
-                  className="notif-dropdown panel"
-                  style={{
-                    position: "absolute",
-                    top: "calc(100% + 8px)",
-                    right: 0,
-                    width: "340px",
-                    maxHeight: "420px",
-                    overflowY: "auto",
-                    zIndex: 1000,
-                    boxShadow: "0 10px 25px rgba(0,0,0,0.25)",
-                    padding: "0.75rem",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "0.5rem",
-                  }}
-                >
+                <div className="notif-dropdown panel">
                   <div
                     style={{
                       display: "flex",
@@ -281,10 +306,68 @@ export function MainLayout({ children }: { children: ReactNode }) {
               <Globe size={18} />
               <small>{i18n.language.toUpperCase()}</small>
             </button>
-            <button className="icon-btn" onClick={toggleDark} title="Đổi giao diện Sáng / Tối">
+            <button
+              className="icon-btn"
+              onClick={toggleDark}
+              title={dark ? t("theme.light", "Giao diện sáng") : t("theme.dark", "Giao diện tối")}
+            >
               {dark ? <Sun size={18} /> : <Moon size={18} />}
             </button>
-            <div className="avatar" title={userName}>{userInitials}</div>
+
+            {/* Interactive User Avatar Dropdown */}
+            <div ref={userMenuRef} style={{ position: "relative" }}>
+              <button
+                className="avatar"
+                onClick={() => setUserMenuOpen(!userMenuOpen)}
+                style={{ cursor: "pointer", border: "none" }}
+                title={userName}
+                aria-label="User menu"
+              >
+                {userInitials}
+              </button>
+
+              {userMenuOpen && (
+                <div
+                  className="panel"
+                  style={{
+                    position: "absolute",
+                    top: "calc(100% + 8px)",
+                    right: 0,
+                    minWidth: "180px",
+                    zIndex: 1000,
+                    boxShadow: "0 10px 25px rgba(0,0,0,0.25)",
+                    padding: "8px",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "4px",
+                  }}
+                >
+                  <div style={{ padding: "6px 8px", borderBottom: "1px solid var(--color-border)" }}>
+                    <b style={{ display: "block", fontSize: "13px" }}>{userName}</b>
+                    <small className="muted" style={{ fontSize: "11px" }}>{userRole}</small>
+                  </div>
+                  <button
+                    className="ghost"
+                    style={{ width: "100%", justifyContent: "flex-start", padding: "8px", fontSize: "13px" }}
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      navigate("/admin/audit-logs");
+                    }}
+                  >
+                    <Settings size={15} />
+                    {t("nav.settings", "Cài đặt")}
+                  </button>
+                  <button
+                    className="ghost danger"
+                    style={{ width: "100%", justifyContent: "flex-start", padding: "8px", fontSize: "13px" }}
+                    onClick={signOut}
+                  >
+                    <LogOut size={15} />
+                    {t("auth.logout", "Đăng xuất")}
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </header>
         <section className="content">{children}</section>

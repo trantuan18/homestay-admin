@@ -23,6 +23,7 @@ import {
   reviewsApi,
 } from "../dashboard/api";
 import { roomsCrudApi, type RoomPayload } from "./api";
+import { MoneyInput } from "../../components/ui/MoneyInput";
 import type { Room } from "../../types/api";
 import { apiError } from "../../services/http";
 import { Loading } from "../../components/ui/Loading";
@@ -461,6 +462,7 @@ export function RoomsPage() {
         footer={
           <>
             <button
+              type="button"
               className="ghost"
               onClick={() => {
                 setOpen(false);
@@ -470,6 +472,7 @@ export function RoomsPage() {
               {t("common.cancel")}
             </button>
             <button
+              type="submit"
               className="primary"
               form="room-form"
               disabled={create.isPending}
@@ -512,7 +515,25 @@ export function RoomsPage() {
               <span>{t("form.name")}</span>
               <input
                 value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                onChange={(e) => {
+                  const nextName = e.target.value;
+                  const toSlug = (s: string) =>
+                    s
+                      .normalize("NFD")
+                      .replace(/[\u0300-\u036f]/g, "")
+                      .replace(/đ/g, "d")
+                      .replace(/Đ/g, "D")
+                      .toLowerCase()
+                      .replace(/[^a-z0-9]+/g, "-")
+                      .replace(/^-+|-+$/g, "");
+                  const shouldAutoSlug =
+                    !editingRoom && (!form.slug || form.slug === toSlug(form.name));
+                  setForm({
+                    ...form,
+                    name: nextName,
+                    ...(shouldAutoSlug ? { slug: toSlug(nextName) } : {}),
+                  });
+                }}
               />
             </label>
             <label>
@@ -768,12 +789,11 @@ export function RoomsPage() {
                       </label>
                       <label>
                         <span>Giá áp dụng (VNĐ)</span>
-                        <input
-                          type="number"
-                          min="0"
+                        <MoneyInput
+                          allowEmpty
                           value={pricingForm.price}
-                          onChange={(e) =>
-                            setPricingForm({ ...pricingForm, price: Number(e.target.value) })
+                          onChange={(val) =>
+                            setPricingForm({ ...pricingForm, price: val })
                           }
                         />
                       </label>
@@ -815,6 +835,7 @@ export function RoomsPage() {
                       </label>
                       <div style={{ display: "flex", gap: "0.5rem", alignItems: "flex-end" }}>
                         <button
+                          type="button"
                           className="primary"
                           disabled={!pricingForm.rule_name.trim() || pricingForm.price <= 0 || createPricingRule.isPending}
                           onClick={() => createPricingRule.mutate()}

@@ -77,6 +77,9 @@ export function LoginPage() {
             onChange={(e) => setEmail(e.target.value)}
             type="email"
             autoComplete="email"
+            placeholder="admin@example.com"
+            required
+            aria-required="true"
           />
         </label>
         <label>
@@ -86,9 +89,12 @@ export function LoginPage() {
             onChange={(e) => setPassword(e.target.value)}
             type="password"
             autoComplete="current-password"
+            placeholder="••••••••"
+            required
+            aria-required="true"
           />
         </label>
-        <button className="primary wide" disabled={loading}>
+        <button className="primary wide" disabled={loading} type="submit">
           {loading ? t("common.loading") : t("auth.signIn")}
         </button>
       </form>

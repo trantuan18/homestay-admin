@@ -297,13 +297,13 @@ export function UsersPage() {
                           </div>
                           <div>
                             <div style={{ fontWeight: 600 }}>
-                              {u.full_name || "Chưa đặt tên"}
+                              {u.full_name || u.email || "Chưa đặt tên"}
                               {isSelf && (
                                 <span
                                   style={{
                                     marginLeft: "6px",
                                     fontSize: "10px",
-                                    color: "var(--color-primary-strong)",
+                                    color: "var(--color-primary-text)",
                                     fontWeight: 700,
                                   }}
                                 >
@@ -312,7 +312,9 @@ export function UsersPage() {
                               )}
                             </div>
                             <small className="muted" style={{ fontSize: "11px" }}>
-                              ID: {u.id.slice(0, 8)}...
+                              {u.full_name && u.email
+                                ? u.email
+                                : u.phone || `ID: ${u.id.slice(0, 8)}...`}
                             </small>
                           </div>
                         </div>

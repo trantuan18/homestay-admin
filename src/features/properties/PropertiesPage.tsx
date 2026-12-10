@@ -349,10 +349,10 @@ function PropertyForm({
       description={t("properties.formDesc")}
       footer={
         <>
-          <button className="ghost" onClick={onClose}>
+          <button type="button" className="ghost" onClick={onClose}>
             {t("common.cancel")}
           </button>
-          <button className="primary" form="property-form" disabled={busy}>
+          <button type="submit" className="primary" form="property-form" disabled={busy}>
             {busy ? t("common.loading") : t("common.save")}
           </button>
         </>

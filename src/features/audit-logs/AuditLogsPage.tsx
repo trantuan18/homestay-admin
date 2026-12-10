@@ -8,6 +8,26 @@ import { Loading } from "../../components/ui/Loading";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { Modal } from "../../components/ui/Modal";
 
+const getEntityLabel = (log?: AuditLog | null): string | null => {
+  if (!log) return null;
+  const sources = [log.new_value, log.old_value];
+  for (const src of sources) {
+    if (!src || typeof src !== "object") continue;
+    const candidate =
+      src.name ??
+      src.full_name ??
+      src.email ??
+      src.booking_code ??
+      src.guest_name ??
+      src.title ??
+      src.rule_name;
+    if (typeof candidate === "string" && candidate.trim()) {
+      return candidate.trim();
+    }
+  }
+  return null;
+};
+
 export function AuditLogsPage() {
   const { t } = useTranslation();
   const [search, setSearch] = useState("");
@@ -19,6 +39,7 @@ export function AuditLogsPage() {
     queryKey: ["admin-audit-logs"],
     queryFn: () => auditLogsApi.list({ limit: 100 }),
     staleTime: 15_000,
+    retry: 1,
   });
 
   if (q.isLoading) return <Loading />;
@@ -119,9 +140,9 @@ export function AuditLogsPage() {
                     </td>
                     <td>
                       <b>{log.entity_type}</b>
-                      {log.entity_id && (
+                      {(getEntityLabel(log) || log.entity_id) && (
                         <small className="subline" title={log.entity_id}>
-                          {log.entity_id.slice(0, 8)}...
+                          {getEntityLabel(log) || `${log.entity_id.slice(0, 8)}...`}
                         </small>
                       )}
                     </td>
@@ -160,9 +181,13 @@ export function AuditLogsPage() {
         open={Boolean(selectedLog)}
         onClose={() => setSelectedLog(null)}
         title={selectedLog?.action || "Chi tiết Audit Log"}
-        description={`${selectedLog?.entity_type} · ${selectedLog?.entity_id}`}
+        description={
+          selectedLog
+            ? `${selectedLog.entity_type} · ${getEntityLabel(selectedLog) || selectedLog.entity_id}`
+            : ""
+        }
         footer={
-          <button className="primary" onClick={() => setSelectedLog(null)}>
+          <button type="button" className="primary" onClick={() => setSelectedLog(null)}>
             {t("common.cancel")}
           </button>
         }
@@ -177,10 +202,13 @@ export function AuditLogsPage() {
             </div>
             <div>
               <p className="muted" style={{ fontSize: "0.85rem", marginBottom: "0.25rem" }}>
-                Người thực hiện (Actor ID)
+                Người thực hiện
               </p>
-              <code>{selectedLog.user_id}</code>
-              {selectedLog.profiles?.full_name && <span> ({selectedLog.profiles.full_name})</span>}
+              {selectedLog.profiles?.full_name ? (
+                <b>{selectedLog.profiles.full_name}</b>
+              ) : (
+                <code>{selectedLog.user_id || "Hệ thống"}</code>
+              )}
             </div>
             {selectedLog.old_value && (
               <div>

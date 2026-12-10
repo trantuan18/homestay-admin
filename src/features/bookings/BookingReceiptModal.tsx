@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Printer, X, CheckCircle2, Clock, MapPin, Phone, User, QrCode, Copy, Check, ShieldCheck, Building2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Printer, X, CheckCircle2, Clock, QrCode, Copy, Check, ShieldCheck, Building2 } from "lucide-react";
 import type { Booking } from "../../types/api";
 import { formatVND } from "../../utils/format";
 
@@ -10,6 +10,20 @@ interface Props {
 
 export function BookingReceiptModal({ booking, onClose }: Props) {
   const [copiedField, setCopiedField] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!booking) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prev;
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [booking, onClose]);
 
   if (!booking) return null;
 
@@ -33,12 +47,12 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
       ? booking.price_breakdown.room_price
       : (booking.subtotal || booking.total) - extraGuestFee;
 
-  // VietQR standard URL (BIDV - 8814357336)
+  // VietQR qr_only standard URL (BIDV - 8814357336) for maximum scannable matrix size
   const accountNumber = "8814357336";
   const bankName = "BIDV - PGD Vân Phong (Ngân hàng TMCP Đầu tư và Phát triển Việt Nam)";
   const accountHolder = "NGUYEN HOA DIEU LINH";
   const transferContent = booking.booking_code;
-  const vietQrUrl = `https://img.vietqr.io/image/970418-${accountNumber}-compact2.png?amount=${booking.total}&addInfo=${encodeURIComponent(transferContent)}&accountName=${encodeURIComponent(accountHolder)}`;
+  const vietQrUrl = `https://img.vietqr.io/image/970418-${accountNumber}-qr_only.png?amount=${booking.total}&addInfo=${encodeURIComponent(transferContent)}&accountName=${encodeURIComponent(accountHolder)}`;
 
   const handlePrint = () => {
     window.print();
@@ -53,6 +67,13 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
   const isPaid = booking.payment_status === "PAID";
   const isPartial = booking.payment_status === "PARTIAL";
 
+  const guestDisplayName =
+    booking.guest_name ||
+    booking.guest_email ||
+    booking.profiles?.full_name ||
+    booking.profiles?.email ||
+    "Khách lẻ (Chưa cập nhật tên)";
+
   return (
     <div
       className="modal-backdrop"
@@ -60,8 +81,8 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
         position: "fixed",
         inset: 0,
         zIndex: 9999,
-        background: "rgba(15, 23, 42, 0.72)",
-        backdropFilter: "blur(4px)",
+        background: "var(--color-overlay, rgba(7, 10, 12, 0.68))",
+        backdropFilter: "blur(5px)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -75,14 +96,16 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
       <div
         className="receipt-modal-container"
         style={{
-          background: "var(--color-surface, #ffffff)",
-          borderRadius: "16px",
+          background: "var(--color-surface)",
+          color: "var(--color-text)",
+          border: "1px solid var(--color-border)",
+          borderRadius: "18px",
           width: "100%",
-          maxWidth: "780px",
+          maxWidth: "860px",
           maxHeight: "94vh",
           display: "flex",
           flexDirection: "column",
-          boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.35)",
+          boxShadow: "var(--color-modal-shadow, 0 25px 50px -12px rgba(0, 0, 0, 0.35))",
           overflow: "hidden",
         }}
       >
@@ -94,12 +117,12 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
             justifyContent: "space-between",
             alignItems: "center",
             padding: "14px 20px",
-            borderBottom: "1px solid var(--color-border, #e2e8f0)",
-            background: "var(--color-surface-2, #f8fafc)",
+            borderBottom: "1px solid var(--color-border)",
+            background: "var(--color-surface-2)",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: 700, fontSize: "14px" }}>
-            <Printer size={18} color="var(--color-primary-strong, #2563eb)" />
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: 700, fontSize: "14px", color: "var(--color-text)" }}>
+            <Printer size={18} color="var(--color-primary-text)" />
             <span>Biên lai đặt phòng & Thanh toán (Receipt)</span>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
@@ -111,9 +134,9 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
                 display: "inline-flex",
                 alignItems: "center",
                 gap: "6px",
-                padding: "6px 14px",
-                borderRadius: "8px",
-                fontWeight: 600,
+                padding: "7px 14px",
+                borderRadius: "9px",
+                fontWeight: 700,
                 fontSize: "13px",
                 cursor: "pointer",
               }}
@@ -126,16 +149,6 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
               onClick={onClose}
               title="Đóng"
               aria-label="Close"
-              style={{
-                background: "transparent",
-                border: "none",
-                cursor: "pointer",
-                padding: "6px",
-                borderRadius: "6px",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
             >
               <X size={18} />
             </button>
@@ -146,42 +159,44 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
         <div
           id="booking-receipt-print-area"
           style={{
-            padding: "32px 36px",
+            padding: "28px 32px",
             overflowY: "auto",
-            color: "#0f172a",
-            background: "#ffffff",
-            fontFamily: "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+            color: "var(--color-text)",
+            background: "var(--color-surface)",
+            fontFamily: "var(--font, Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif)",
           }}
         >
           {/* 1. Header with Brand & Receipt Identity */}
           <div
+            className="receipt-header"
             style={{
               display: "flex",
               justifyContent: "space-between",
               alignItems: "flex-start",
-              borderBottom: "2px solid #e2e8f0",
+              borderBottom: "2px solid var(--color-border)",
               paddingBottom: "18px",
               marginBottom: "20px",
               gap: "20px",
+              flexWrap: "wrap",
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
-              {/* Enterprise Brand Logo */}
+              {/* Enterprise Brand Logo matching app theme */}
               <div
                 style={{
-                  width: "56px",
-                  height: "56px",
+                  width: "54px",
+                  height: "54px",
                   borderRadius: "14px",
-                  background: "linear-gradient(135deg, #1e40af, #3b82f6)",
+                  background: "var(--color-primary)",
+                  color: "var(--color-on-primary)",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  color: "#ffffff",
-                  boxShadow: "0 6px 14px rgba(37, 99, 235, 0.28)",
+                  boxShadow: "0 6px 16px rgba(185, 230, 0, 0.25)",
                   flexShrink: 0,
                 }}
               >
-                <Building2 size={32} />
+                <Building2 size={30} />
               </div>
               <div>
                 <h1
@@ -189,18 +204,18 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
                     margin: 0,
                     fontSize: "20px",
                     fontWeight: 900,
-                    color: "#0f172a",
+                    color: "var(--color-text)",
                     letterSpacing: "-0.5px",
                     textTransform: "uppercase",
                   }}
                 >
                   Joyfun Homestay
                 </h1>
-                <p style={{ margin: "3px 0 0", fontSize: "12px", color: "#64748b", fontWeight: 500 }}>
+                <p style={{ margin: "3px 0 0", fontSize: "12px", color: "var(--color-muted)", fontWeight: 500 }}>
                   Hệ thống Căn hộ dịch vụ & Nghỉ dưỡng cao cấp
                 </p>
-                <p style={{ margin: "2px 0 0", fontSize: "12px", color: "#64748b" }}>
-                  📍 Hotline: <b>+84 888 366 395</b>
+                <p style={{ margin: "2px 0 0", fontSize: "12px", color: "var(--color-muted)" }}>
+                  Hotline: <b style={{ color: "var(--color-text)" }}>+84 888 366 395</b>
                 </p>
               </div>
             </div>
@@ -210,30 +225,30 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
                 style={{
                   fontSize: "19px",
                   fontWeight: 900,
-                  color: "#1e40af",
+                  color: "var(--color-primary-text)",
                   textTransform: "uppercase",
                   letterSpacing: "0.5px",
                 }}
               >
                 BIÊN LAI THANH TOÁN
               </div>
-              <div style={{ fontSize: "12px", color: "#64748b", marginTop: "3px" }}>
-                MÃ ĐƠN: <b style={{ color: "#0f172a", fontSize: "15px", letterSpacing: "0.5px" }}>{booking.booking_code}</b>
+              <div style={{ fontSize: "12px", color: "var(--color-muted)", marginTop: "3px" }}>
+                MÃ ĐƠN: <b style={{ color: "var(--color-text)", fontSize: "15px", letterSpacing: "0.5px" }}>{booking.booking_code}</b>
               </div>
-              <div style={{ fontSize: "11.5px", color: "#64748b", marginTop: "2px" }}>
+              <div style={{ fontSize: "11.5px", color: "var(--color-muted)", marginTop: "2px" }}>
                 Ngày xuất: {new Date().toLocaleDateString("vi-VN")} {new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}
               </div>
             </div>
           </div>
 
-          {/* 2. HERO SECTION: QR CODE PAYMENT CENTER (TRUNG TÂM MÃ QR CHUYỂN KHOẢN) */}
+          {/* 2. HERO SECTION: QR CODE PAYMENT CENTER */}
           <div
             style={{
-              background: "linear-gradient(145deg, #f8fafc 0%, #f1f5f9 100%)",
-              border: "2px solid #cbd5e1",
+              background: "var(--color-surface-2)",
+              border: "1.5px solid var(--color-border)",
               borderRadius: "14px",
-              padding: "20px 24px",
-              marginBottom: "24px",
+              padding: "20px 22px",
+              marginBottom: "22px",
               position: "relative",
               overflow: "hidden",
             }}
@@ -246,7 +261,9 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
                 left: 0,
                 right: 0,
                 height: "4px",
-                background: isPaid ? "#10b981" : "linear-gradient(90deg, #2563eb, #3b82f6, #06b6d4)",
+                background: isPaid
+                  ? "var(--color-success)"
+                  : "linear-gradient(90deg, var(--color-primary-strong), var(--color-primary))",
               }}
             />
 
@@ -256,14 +273,16 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
-                marginBottom: "16px",
-                borderBottom: "1px dashed #cbd5e1",
+                flexWrap: "wrap",
+                gap: "10px",
+                marginBottom: "18px",
+                borderBottom: "1px dashed var(--color-border)",
                 paddingBottom: "10px",
               }}
             >
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <QrCode size={20} color="#2563eb" />
-                <span style={{ fontWeight: 800, fontSize: "14px", textTransform: "uppercase", color: "#1e293b", letterSpacing: "0.3px" }}>
+                <QrCode size={20} color="var(--color-primary-text)" />
+                <span style={{ fontWeight: 800, fontSize: "14px", textTransform: "uppercase", color: "var(--color-text)", letterSpacing: "0.3px" }}>
                   MÃ QR THANH TOÁN CHUYỂN KHOẢN
                 </span>
               </div>
@@ -279,15 +298,29 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
                   fontSize: "12px",
                   fontWeight: 800,
                   textTransform: "uppercase",
-                  background: isPaid ? "#dcfce7" : isPartial ? "#fef3c7" : "#fee2e2",
-                  color: isPaid ? "#15803d" : isPartial ? "#b45309" : "#b91c1c",
-                  border: `1px solid ${isPaid ? "#86efac" : isPartial ? "#fcd34d" : "#fca5a5"}`,
+                  background: isPaid
+                    ? "var(--color-status-success-bg)"
+                    : isPartial
+                      ? "var(--color-status-warning-bg)"
+                      : "var(--color-status-error-bg)",
+                  color: isPaid
+                    ? "var(--color-success)"
+                    : isPartial
+                      ? "var(--color-warning)"
+                      : "var(--color-error)",
+                  border: `1px solid ${
+                    isPaid
+                      ? "rgba(33, 134, 91, 0.3)"
+                      : isPartial
+                        ? "rgba(168, 106, 0, 0.3)"
+                        : "rgba(200, 68, 68, 0.3)"
+                  }`,
                 }}
               >
                 {isPaid ? (
                   <>
                     <CheckCircle2 size={14} />
-                    <span>✓ ĐÃ THANH TOÁN (PAID)</span>
+                    <span>ĐÃ THANH TOÁN (PAID)</span>
                   </>
                 ) : isPartial ? (
                   <>
@@ -303,16 +336,9 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
               </div>
             </div>
 
-            {/* QR Card Body: Center QR with Structured Bank Details */}
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "170px 1fr",
-                gap: "24px",
-                alignItems: "center",
-              }}
-            >
-              {/* VietQR Box */}
+            {/* QR Card Body: Large Screenshot-Ready QR + Structured Bank Details */}
+            <div className="receipt-qr-grid">
+              {/* VietQR Box - always crisp white quiet-zone for reliable banking app scanning */}
               <div
                 style={{
                   display: "flex",
@@ -320,27 +346,40 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
                   alignItems: "center",
                   textAlign: "center",
                   background: "#ffffff",
-                  padding: "10px",
-                  borderRadius: "12px",
-                  border: "1px solid #e2e8f0",
-                  boxShadow: "0 4px 12px rgba(0, 0, 0, 0.06)",
+                  padding: "14px",
+                  borderRadius: "14px",
+                  border: "2px solid var(--color-border)",
+                  boxShadow: "0 6px 18px rgba(0, 0, 0, 0.08)",
                 }}
               >
                 <img
                   src={vietQrUrl}
                   alt="VietQR Mã chuyển khoản ngân hàng"
                   style={{
-                    width: "148px",
-                    height: "148px",
+                    width: "240px",
+                    height: "240px",
                     borderRadius: "8px",
                     display: "block",
+                    imageRendering: "crisp-edges",
                   }}
                 />
-                <div style={{ fontSize: "10.5px", fontWeight: 700, color: "#2563eb", marginTop: "6px", textTransform: "uppercase" }}>
+                <div
+                  style={{
+                    fontSize: "11.5px",
+                    fontWeight: 800,
+                    color: "#141814",
+                    background: "#d8ff3e",
+                    padding: "3px 10px",
+                    borderRadius: "999px",
+                    marginTop: "10px",
+                    textTransform: "uppercase",
+                    letterSpacing: "0.3px",
+                  }}
+                >
                   VietQR 24/7 · BIDV
                 </div>
-                <div style={{ fontSize: "9.5px", color: "#64748b", marginTop: "2px" }}>
-                  Quét bằng mọi App Ngân hàng
+                <div style={{ fontSize: "10.5px", color: "#525a50", marginTop: "4px", fontWeight: 500 }}>
+                  Chụp màn hình & quét trên App Ngân hàng
                 </div>
               </div>
 
@@ -349,29 +388,31 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
                 {/* Total amount highlight */}
                 <div
                   style={{
-                    background: "#ffffff",
-                    border: "1px solid #e2e8f0",
+                    background: "var(--color-surface)",
+                    border: "1px solid var(--color-border)",
                     borderRadius: "10px",
-                    padding: "10px 16px",
+                    padding: "12px 16px",
                     display: "flex",
                     justifyContent: "space-between",
                     alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: "8px",
                   }}
                 >
                   <div>
-                    <div style={{ fontSize: "11px", fontWeight: 700, color: "#64748b", textTransform: "uppercase" }}>
+                    <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--color-muted)", textTransform: "uppercase" }}>
                       SỐ TIỀN CẦN THANH TOÁN
                     </div>
-                    <div style={{ fontSize: "22px", fontWeight: 900, color: "#1e40af", letterSpacing: "-0.5px" }}>
+                    <div style={{ fontSize: "24px", fontWeight: 900, color: "var(--color-primary-text)", letterSpacing: "-0.5px" }}>
                       {formatVND(booking.total)}
                     </div>
                   </div>
                   {isPaid ? (
-                    <span style={{ fontSize: "12px", color: "#16a34a", fontWeight: 700 }}>
+                    <span style={{ fontSize: "12px", color: "var(--color-success)", fontWeight: 700 }}>
                       Hóa đơn đã hoàn tất
                     </span>
                   ) : (
-                    <span style={{ fontSize: "11.5px", color: "#dc2626", fontWeight: 600 }}>
+                    <span style={{ fontSize: "11.5px", color: "var(--color-error)", fontWeight: 600 }}>
                       Vui lòng thanh toán khi nhận phòng
                     </span>
                   )}
@@ -379,6 +420,7 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
 
                 {/* Account details grid */}
                 <div
+                  className="receipt-bank-grid"
                   style={{
                     display: "grid",
                     gridTemplateColumns: "1fr 1fr",
@@ -386,53 +428,53 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
                     fontSize: "12.5px",
                   }}
                 >
-                  <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "8px", padding: "8px 12px" }}>
-                    <div style={{ fontSize: "10.5px", color: "#64748b", fontWeight: 600 }}>NGÂN HÀNG THỤ HƯỞNG</div>
-                    <div style={{ fontWeight: 800, color: "#0f172a", marginTop: "2px" }}>{bankName}</div>
+                  <div style={{ background: "var(--color-surface)", border: "1px solid var(--color-border)", borderRadius: "8px", padding: "9px 12px" }}>
+                    <div style={{ fontSize: "10.5px", color: "var(--color-muted)", fontWeight: 600 }}>NGÂN HÀNG THỤ HƯỞNG</div>
+                    <div style={{ fontWeight: 800, color: "var(--color-text)", marginTop: "2px" }}>{bankName}</div>
                   </div>
 
-                  <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "8px", padding: "8px 12px" }}>
-                    <div style={{ fontSize: "10.5px", color: "#64748b", fontWeight: 600 }}>CHỦ TÀI KHOẢN</div>
-                    <div style={{ fontWeight: 800, color: "#0f172a", marginTop: "2px" }}>{accountHolder}</div>
+                  <div style={{ background: "var(--color-surface)", border: "1px solid var(--color-border)", borderRadius: "8px", padding: "9px 12px" }}>
+                    <div style={{ fontSize: "10.5px", color: "var(--color-muted)", fontWeight: 600 }}>CHỦ TÀI KHOẢN</div>
+                    <div style={{ fontWeight: 800, color: "var(--color-text)", marginTop: "2px" }}>{accountHolder}</div>
                   </div>
 
-                  <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "8px", padding: "8px 12px" }}>
-                    <div style={{ fontSize: "10.5px", color: "#64748b", fontWeight: 600, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <div style={{ background: "var(--color-surface)", border: "1px solid var(--color-border)", borderRadius: "8px", padding: "9px 12px" }}>
+                    <div style={{ fontSize: "10.5px", color: "var(--color-muted)", fontWeight: 600, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                       <span>SỐ TÀI KHOẢN</span>
                       <button
                         type="button"
                         className="no-print"
                         onClick={() => copyToClipboard(accountNumber, "stk")}
-                        style={{ border: "none", background: "transparent", color: "#2563eb", cursor: "pointer", fontSize: "11px", display: "inline-flex", alignItems: "center", gap: "3px", padding: 0 }}
+                        style={{ border: "none", background: "transparent", color: "var(--color-primary-text)", cursor: "pointer", fontSize: "11px", fontWeight: 700, display: "inline-flex", alignItems: "center", gap: "3px", padding: 0 }}
                       >
-                        {copiedField === "stk" ? <Check size={12} color="#16a34a" /> : <Copy size={12} />}
+                        {copiedField === "stk" ? <Check size={12} color="var(--color-success)" /> : <Copy size={12} />}
                         {copiedField === "stk" ? "Đã chép" : "Sao chép"}
                       </button>
                     </div>
-                    <div style={{ fontWeight: 800, color: "#1e40af", fontSize: "14px", marginTop: "2px" }}>{accountNumber}</div>
+                    <div style={{ fontWeight: 800, color: "var(--color-primary-text)", fontSize: "14px", marginTop: "2px" }}>{accountNumber}</div>
                   </div>
 
-                  <div style={{ background: "#ffffff", border: "1.5px solid #2563eb", borderRadius: "8px", padding: "8px 12px" }}>
-                    <div style={{ fontSize: "10.5px", color: "#2563eb", fontWeight: 700, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <div style={{ background: "var(--color-surface)", border: "1.5px solid var(--color-primary-strong)", borderRadius: "8px", padding: "9px 12px" }}>
+                    <div style={{ fontSize: "10.5px", color: "var(--color-primary-text)", fontWeight: 700, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                       <span>NỘI DUNG CHUYỂN KHOẢN (MEMO)</span>
                       <button
                         type="button"
                         className="no-print"
                         onClick={() => copyToClipboard(transferContent, "memo")}
-                        style={{ border: "none", background: "transparent", color: "#2563eb", cursor: "pointer", fontSize: "11px", display: "inline-flex", alignItems: "center", gap: "3px", padding: 0 }}
+                        style={{ border: "none", background: "transparent", color: "var(--color-primary-text)", cursor: "pointer", fontSize: "11px", fontWeight: 700, display: "inline-flex", alignItems: "center", gap: "3px", padding: 0 }}
                       >
-                        {copiedField === "memo" ? <Check size={12} color="#16a34a" /> : <Copy size={12} />}
+                        {copiedField === "memo" ? <Check size={12} color="var(--color-success)" /> : <Copy size={12} />}
                         {copiedField === "memo" ? "Đã chép" : "Sao chép"}
                       </button>
                     </div>
-                    <div style={{ fontWeight: 900, color: "#0f172a", fontSize: "14px", marginTop: "2px", letterSpacing: "0.5px" }}>
+                    <div style={{ fontWeight: 900, color: "var(--color-text)", fontSize: "14px", marginTop: "2px", letterSpacing: "0.5px" }}>
                       {transferContent}
                     </div>
                   </div>
                 </div>
 
-                <div style={{ fontSize: "11px", color: "#64748b", fontStyle: "italic" }}>
-                  💡 Ghi chú: Hệ thống tự động nhận diện thanh toán ngay khi giao dịch thành công qua mã QR hoặc đúng nội dung <b>{transferContent}</b>.
+                <div style={{ fontSize: "11.5px", color: "var(--color-muted)", fontStyle: "italic" }}>
+                  Ghi chú: Hệ thống tự động nhận diện thanh toán ngay khi giao dịch thành công qua mã QR hoặc đúng nội dung <b style={{ color: "var(--color-text)" }}>{transferContent}</b>.
                 </div>
               </div>
             </div>
@@ -440,6 +482,7 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
 
           {/* 3. Customer & Stay Details Information Cards */}
           <div
+            className="receipt-info-grid"
             style={{
               display: "grid",
               gridTemplateColumns: "1fr 1fr",
@@ -449,133 +492,134 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
           >
             <div
               style={{
-                background: "#f8fafc",
-                border: "1px solid #e2e8f0",
+                background: "var(--color-surface-2)",
+                border: "1px solid var(--color-border)",
                 borderRadius: "10px",
                 padding: "14px 16px",
               }}
             >
-              <div style={{ fontSize: "11px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", marginBottom: "8px" }}>
+              <div style={{ fontSize: "11px", fontWeight: 800, color: "var(--color-muted)", textTransform: "uppercase", marginBottom: "8px" }}>
                 THÔNG TIN KHÁCH HÀNG
               </div>
-              <div style={{ fontSize: "14px", fontWeight: 800, color: "#0f172a", marginBottom: "4px" }}>
-                👤 {booking.guest_name || "Khách lẻ (Chưa cập nhật tên)"}
+              <div style={{ fontSize: "14px", fontWeight: 800, color: "var(--color-text)", marginBottom: "4px" }}>
+                {guestDisplayName}
               </div>
-              <div style={{ fontSize: "13px", color: "#334155", marginBottom: "3px" }}>
-                📞 Số điện thoại: <b>{booking.guest_phone || "—"}</b>
+              <div style={{ fontSize: "13px", color: "var(--color-text)", marginBottom: "3px" }}>
+                Số điện thoại: <b>{booking.guest_phone || "—"}</b>
               </div>
-              <div style={{ fontSize: "13px", color: "#334155", marginBottom: "3px" }}>
-                ✉️ Email liên hệ: {booking.guest_email || "—"}
+              <div style={{ fontSize: "13px", color: "var(--color-text)", marginBottom: "3px" }}>
+                Email liên hệ: {booking.guest_email || booking.profiles?.email || "—"}
               </div>
-              <div style={{ fontSize: "13px", color: "#334155" }}>
-                👥 Số lượng khách: <b>{booking.guest_count} khách</b> (Tiêu chuẩn: {standardGuests} người)
+              <div style={{ fontSize: "13px", color: "var(--color-text)" }}>
+                Số lượng khách: <b>{booking.guest_count} khách</b> (Tiêu chuẩn: {standardGuests} người)
               </div>
             </div>
 
             <div
               style={{
-                background: "#f8fafc",
-                border: "1px solid #e2e8f0",
+                background: "var(--color-surface-2)",
+                border: "1px solid var(--color-border)",
                 borderRadius: "10px",
                 padding: "14px 16px",
               }}
             >
-              <div style={{ fontSize: "11px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", marginBottom: "8px" }}>
+              <div style={{ fontSize: "11px", fontWeight: 800, color: "var(--color-muted)", textTransform: "uppercase", marginBottom: "8px" }}>
                 THÔNG TIN PHÒNG NGHỈ & THỜI GIAN
               </div>
-              <div style={{ fontSize: "14px", fontWeight: 800, color: "#0f172a", marginBottom: "4px" }}>
-                🏠 {booking.rooms?.name || "Phòng nghỉ tiêu chuẩn"}
+              <div style={{ fontSize: "14px", fontWeight: 800, color: "var(--color-text)", marginBottom: "4px" }}>
+                {booking.rooms?.name || "Phòng nghỉ tiêu chuẩn"}
               </div>
-              <div style={{ fontSize: "13px", color: "#334155", marginBottom: "3px" }}>
-                📍 Check-in: <b>{new Date(booking.start_at).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" })}</b>
+              <div style={{ fontSize: "13px", color: "var(--color-text)", marginBottom: "3px" }}>
+                Check-in: <b>{new Date(booking.start_at).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" })}</b>
               </div>
-              <div style={{ fontSize: "13px", color: "#334155", marginBottom: "3px" }}>
-                🏁 Check-out: <b>{new Date(booking.end_at).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" })}</b>
+              <div style={{ fontSize: "13px", color: "var(--color-text)", marginBottom: "3px" }}>
+                Check-out: <b>{new Date(booking.end_at).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" })}</b>
               </div>
-              <div style={{ fontSize: "13px", color: "#1e40af", fontWeight: 700 }}>
-                ⏳ Thời lượng: {durationHours >= 24 ? `${durationDays} ngày (${durationHours}h)` : `${durationHours} giờ`}
+              <div style={{ fontSize: "13px", color: "var(--color-primary-text)", fontWeight: 700 }}>
+                Thời lượng: {durationHours >= 24 ? `${durationDays} ngày (${durationHours}h)` : `${durationHours} giờ`}
               </div>
             </div>
           </div>
 
           {/* 4. Itemized Price Breakdown Table */}
-          <div style={{ marginBottom: "22px" }}>
-            <div style={{ fontSize: "12px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", marginBottom: "8px" }}>
+          <div className="table-wrap" style={{ marginBottom: "22px" }}>
+            <div style={{ fontSize: "12px", fontWeight: 800, color: "var(--color-muted)", textTransform: "uppercase", marginBottom: "8px" }}>
               BẢNG KÊ CHI TIẾT TIỀN PHÒNG & DỊCH VỤ
             </div>
             <table
               style={{
                 width: "100%",
+                minWidth: "auto",
                 borderCollapse: "collapse",
                 fontSize: "13px",
               }}
             >
               <thead>
-                <tr style={{ background: "#f1f5f9", borderBottom: "2px solid #cbd5e1", textAlign: "left" }}>
-                  <th style={{ padding: "10px 14px", fontWeight: 700, color: "#334155" }}>Hạng mục chi phí</th>
-                  <th style={{ padding: "10px 14px", fontWeight: 700, color: "#334155" }}>Diễn giải / Đơn giá</th>
-                  <th style={{ padding: "10px 14px", fontWeight: 700, color: "#334155", textAlign: "right" }}>Thành tiền</th>
+                <tr style={{ background: "var(--color-surface-2)", borderBottom: "2px solid var(--color-border)", textAlign: "left" }}>
+                  <th style={{ padding: "10px 14px", fontWeight: 700, color: "var(--color-text)" }}>Hạng mục chi phí</th>
+                  <th style={{ padding: "10px 14px", fontWeight: 700, color: "var(--color-text)" }}>Diễn giải / Đơn giá</th>
+                  <th style={{ padding: "10px 14px", fontWeight: 700, color: "var(--color-text)", textAlign: "right" }}>Thành tiền</th>
                 </tr>
               </thead>
               <tbody>
-                <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
+                <tr style={{ borderBottom: "1px solid var(--color-border)" }}>
                   <td style={{ padding: "10px 14px" }}>
                     <b>Tiền phòng cơ bản</b>
                     {booking.price_breakdown?.pricing_rule_name && (
-                      <div style={{ fontSize: "11px", color: "#64748b", marginTop: "2px" }}>
+                      <div style={{ fontSize: "11px", color: "var(--color-muted)", marginTop: "2px" }}>
                         Quy tắc áp dụng: {booking.price_breakdown.pricing_rule_name}
                       </div>
                     )}
                   </td>
-                  <td style={{ padding: "10px 14px", color: "#64748b" }}>
+                  <td style={{ padding: "10px 14px", color: "var(--color-muted)" }}>
                     {durationHours >= 24 ? `${durationDays} ngày (${durationHours}h)` : `${durationHours} giờ`}
                   </td>
-                  <td style={{ padding: "10px 14px", textAlign: "right", fontWeight: 700, color: "#0f172a" }}>
+                  <td style={{ padding: "10px 14px", textAlign: "right", fontWeight: 700, color: "var(--color-text)" }}>
                     {formatVND(roomPrice)}
                   </td>
                 </tr>
 
                 {extraGuestFee > 0 && (
-                  <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
+                  <tr style={{ borderBottom: "1px solid var(--color-border)" }}>
                     <td style={{ padding: "10px 14px" }}>
                       <b>Phụ thu khách thêm</b>
-                      <div style={{ fontSize: "11px", color: "#64748b" }}>
+                      <div style={{ fontSize: "11px", color: "var(--color-muted)" }}>
                         Vượt mức tiêu chuẩn {standardGuests} người (+{extraGuests} người)
                       </div>
                     </td>
-                    <td style={{ padding: "10px 14px", color: "#64748b" }}>
+                    <td style={{ padding: "10px 14px", color: "var(--color-muted)" }}>
                       +{extraGuests} khách × {formatVND(booking.price_breakdown?.extra_guest_unit_price || 100000)}
                     </td>
-                    <td style={{ padding: "10px 14px", textAlign: "right", fontWeight: 700, color: "#d97706" }}>
+                    <td style={{ padding: "10px 14px", textAlign: "right", fontWeight: 700, color: "var(--color-warning)" }}>
                       +{formatVND(extraGuestFee)}
                     </td>
                   </tr>
                 )}
 
                 {Number(booking.price_breakdown?.holiday_surcharge) > 0 && (
-                  <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
+                  <tr style={{ borderBottom: "1px solid var(--color-border)" }}>
                     <td style={{ padding: "10px 14px" }}><b>Phụ thu ngày lễ / sự kiện</b></td>
-                    <td style={{ padding: "10px 14px", color: "#64748b" }}>Theo quy định ngày lễ</td>
-                    <td style={{ padding: "10px 14px", textAlign: "right", fontWeight: 700, color: "#d97706" }}>
+                    <td style={{ padding: "10px 14px", color: "var(--color-muted)" }}>Theo quy định ngày lễ</td>
+                    <td style={{ padding: "10px 14px", textAlign: "right", fontWeight: 700, color: "var(--color-warning)" }}>
                       +{formatVND(booking.price_breakdown?.holiday_surcharge)}
                     </td>
                   </tr>
                 )}
 
                 {Number(booking.discount) > 0 && (
-                  <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
+                  <tr style={{ borderBottom: "1px solid var(--color-border)" }}>
                     <td style={{ padding: "10px 14px" }}><b>Khuyến mãi / Giảm trừ ưu đãi</b></td>
-                    <td style={{ padding: "10px 14px", color: "#16a34a" }}>Ưu đãi áp dụng</td>
-                    <td style={{ padding: "10px 14px", textAlign: "right", fontWeight: 700, color: "#16a34a" }}>
+                    <td style={{ padding: "10px 14px", color: "var(--color-success)" }}>Ưu đãi áp dụng</td>
+                    <td style={{ padding: "10px 14px", textAlign: "right", fontWeight: 700, color: "var(--color-success)" }}>
                       -{formatVND(booking.discount)}
                     </td>
                   </tr>
                 )}
 
                 {Number(booking.tax) > 0 && (
-                  <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
+                  <tr style={{ borderBottom: "1px solid var(--color-border)" }}>
                     <td style={{ padding: "10px 14px" }}><b>Thuế GTGT / Phí dịch vụ</b></td>
-                    <td style={{ padding: "10px 14px", color: "#64748b" }}>Theo quy định</td>
+                    <td style={{ padding: "10px 14px", color: "var(--color-muted)" }}>Theo quy định</td>
                     <td style={{ padding: "10px 14px", textAlign: "right", fontWeight: 700 }}>
                       +{formatVND(booking.tax)}
                     </td>
@@ -583,8 +627,8 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
                 )}
               </tbody>
               <tfoot>
-                <tr style={{ background: "#f8fafc", borderTop: "2px solid #cbd5e1" }}>
-                  <td colSpan={2} style={{ padding: "12px 14px", fontSize: "15px", fontWeight: 900 }}>
+                <tr style={{ background: "var(--color-surface-2)", borderTop: "2px solid var(--color-border)" }}>
+                  <td colSpan={2} style={{ padding: "12px 14px", fontSize: "15px", fontWeight: 900, color: "var(--color-text)" }}>
                     TỔNG CỘNG THANH TOÁN (TOTAL AMOUNT):
                   </td>
                   <td
@@ -593,7 +637,7 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
                       fontSize: "20px",
                       fontWeight: 900,
                       textAlign: "right",
-                      color: "#1e40af",
+                      color: "var(--color-primary-text)",
                     }}
                   >
                     {formatVND(booking.total)}
@@ -615,17 +659,17 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
             }}
           >
             <div>
-              <div style={{ fontWeight: 800, color: "#334155" }}>NGƯỜI ĐẶT PHÒNG / KHÁCH HÀNG</div>
-              <div style={{ fontSize: "11px", color: "#94a3b8", fontStyle: "italic" }}>(Ký và ghi rõ họ tên)</div>
-              <div style={{ height: "65px" }} />
-              <div style={{ fontWeight: 700, color: "#0f172a" }}>{booking.guest_name || "Khách hàng"}</div>
+              <div style={{ fontWeight: 800, color: "var(--color-text)" }}>NGƯỜI ĐẶT PHÒNG / KHÁCH HÀNG</div>
+              <div style={{ fontSize: "11px", color: "var(--color-muted)", fontStyle: "italic" }}>(Ký và ghi rõ họ tên)</div>
+              <div style={{ height: "60px" }} />
+              <div style={{ fontWeight: 700, color: "var(--color-text)" }}>{guestDisplayName}</div>
             </div>
 
             <div>
-              <div style={{ fontWeight: 800, color: "#334155" }}>ĐẠI DIỆN BỘ PHẬN LỄ TÂN</div>
-              <div style={{ fontSize: "11px", color: "#94a3b8", fontStyle: "italic" }}>(Xác nhận & Đóng dấu)</div>
-              <div style={{ height: "65px" }} />
-              <div style={{ fontWeight: 700, color: "#1e40af" }}>Bộ phận Quản lý & Thu ngân</div>
+              <div style={{ fontWeight: 800, color: "var(--color-text)" }}>ĐẠI DIỆN BỘ PHẬN LỄ TÂN</div>
+              <div style={{ fontSize: "11px", color: "var(--color-muted)", fontStyle: "italic" }}>(Xác nhận & Đóng dấu)</div>
+              <div style={{ height: "60px" }} />
+              <div style={{ fontWeight: 700, color: "var(--color-primary-text)" }}>Bộ phận Quản lý & Thu ngân</div>
             </div>
           </div>
 
@@ -633,25 +677,44 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
           <div
             style={{
               textAlign: "center",
-              marginTop: "24px",
+              marginTop: "22px",
               paddingTop: "16px",
-              borderTop: "1px dashed #cbd5e1",
+              borderTop: "1px dashed var(--color-border)",
               fontSize: "12px",
-              color: "#64748b",
+              color: "var(--color-muted)",
             }}
           >
-            <p style={{ margin: 0, fontWeight: 600, color: "#334155" }}>
+            <p style={{ margin: 0, fontWeight: 600, color: "var(--color-text)" }}>
               Cảm ơn Quý khách đã lựa chọn dịch vụ của Homestay! Kính chúc Quý khách một kỳ nghỉ tuyệt vời!
             </p>
-            <p style={{ margin: "4px 0 0", fontSize: "11px", color: "#94a3b8" }}>
+            <p style={{ margin: "4px 0 0", fontSize: "11px", color: "var(--color-muted)" }}>
               Biên lai điện tử có giá trị xác nhận dịch vụ lưu trú và đối soát thanh toán hợp lệ.
             </p>
           </div>
         </div>
       </div>
 
-      {/* Embedded print CSS */}
+      {/* Embedded responsive & print CSS */}
       <style>{`
+        .receipt-qr-grid {
+          display: grid;
+          grid-template-columns: 276px 1fr;
+          gap: 22px;
+          align-items: center;
+        }
+        @media (max-width: 720px) {
+          .receipt-qr-grid {
+            grid-template-columns: 1fr;
+            justify-items: center;
+          }
+          .receipt-qr-grid > div:last-child {
+            width: 100%;
+          }
+          .receipt-bank-grid,
+          .receipt-info-grid {
+            grid-template-columns: 1fr !important;
+          }
+        }
         @media print {
           body * {
             visibility: hidden !important;
@@ -660,14 +723,27 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
             visibility: visible !important;
           }
           #booking-receipt-print-area {
+            --color-surface: #ffffff;
+            --color-surface-2: #f6f7f4;
+            --color-text: #172016;
+            --color-muted: #5a6258;
+            --color-border: #dce1d6;
+            --color-primary-text: #3f6212;
+            --color-success: #15803d;
+            --color-warning: #b45309;
+            --color-error: #b91c1c;
+            --color-status-success-bg: #dcfce7;
+            --color-status-warning-bg: #fef3c7;
+            --color-status-error-bg: #fee2e2;
             position: absolute !important;
             left: 0 !important;
             top: 0 !important;
             width: 100% !important;
             margin: 0 !important;
-            padding: 24px !important;
+            padding: 20px !important;
             box-shadow: none !important;
             background: #ffffff !important;
+            color: #172016 !important;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
           }

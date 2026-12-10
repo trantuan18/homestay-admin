@@ -246,7 +246,7 @@ export function AnalyticsPage() {
         <div className="stat">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <span>{t("analytics.averageBookingValue", "Giá trị TB / đơn")}</span>
-            <TrendingUp size={16} color="var(--color-primary-strong)" />
+            <TrendingUp size={16} color="var(--color-primary-text)" />
           </div>
           <strong>
             {new Intl.NumberFormat("vi-VN").format(avgBookingValue)} ₫
@@ -350,7 +350,7 @@ export function AnalyticsPage() {
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-            <BarChart3 size={18} color="var(--color-primary-strong)" />
+            <BarChart3 size={18} color="var(--color-primary-text)" />
             <h3 style={{ margin: 0 }}>Báo cáo hiệu suất vận hành</h3>
           </div>
 

@@ -10,6 +10,7 @@ import { Loading } from "../../components/ui/Loading";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import { Modal } from "../../components/ui/Modal";
+import { MoneyInput } from "../../components/ui/MoneyInput";
 
 export function PaymentsPage() {
   const { t } = useTranslation();
@@ -205,10 +206,11 @@ export function PaymentsPage() {
         description={`${selected?.booking_code} · Khách: ${selected?.guest_name || "Khách vãng lai"}`}
         footer={
           <>
-            <button className="ghost" onClick={() => setSelected(null)}>
+            <button type="button" className="ghost" onClick={() => setSelected(null)}>
               {t("common.cancel")}
             </button>
             <button
+              type="submit"
               className="primary"
               form="payment-form"
               disabled={record.isPending}
@@ -308,11 +310,10 @@ export function PaymentsPage() {
               </label>
               <label>
                 <span>{t("table.total")} (VNĐ)</span>
-                <input
-                  type="number"
-                  min="1"
+                <MoneyInput
+                  allowEmpty
                   value={amount}
-                  onChange={(event) => setAmount(event.target.value)}
+                  onChange={(num) => setAmount(num > 0 ? String(num) : "")}
                   disabled={
                     paymentStatus !== "PAID" && paymentStatus !== "PARTIAL"
                   }

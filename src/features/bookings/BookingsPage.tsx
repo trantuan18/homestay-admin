@@ -17,6 +17,7 @@ import { Loading } from "../../components/ui/Loading";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import { Modal } from "../../components/ui/Modal";
+import { MoneyInput } from "../../components/ui/MoneyInput";
 import type { Booking } from "../../types/api";
 
 const formatDateOnly = (date: Date) =>
@@ -82,6 +83,10 @@ export function BookingsPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [detailBooking, setDetailBooking] = useState<Booking | null>(null);
   const [receiptBooking, setReceiptBooking] = useState<Booking | null>(null);
+  const [partialPayTarget, setPartialPayTarget] = useState<{
+    booking: Booking;
+    amount: number;
+  } | null>(null);
   const [bookingForm, setBookingForm] = useState(getDefaultBookingForm);
 
   useEffect(() => {
@@ -349,19 +354,29 @@ export function BookingsPage() {
   const submitBooking = (event: React.FormEvent) => {
     event.preventDefault();
 
-    const startAt = new Date(bookingForm.start_at);
-    const endAt = new Date(bookingForm.end_at);
+    if (!bookingForm.property_id) {
+      toast.error(t("bookings.propertyRequired", "Vui lòng chọn cơ sở lưu trú"));
+      return;
+    }
+    if (!bookingForm.room_id) {
+      toast.error(t("bookings.roomRequired", "Vui lòng chọn phòng"));
+      return;
+    }
 
-    if (
-      !bookingForm.property_id ||
-      !bookingForm.room_id ||
-      !bookingForm.start_at ||
-      !bookingForm.end_at ||
-      Number.isNaN(startAt.getTime()) ||
-      Number.isNaN(endAt.getTime()) ||
-      startAt >= endAt
-    ) {
-      toast.error(t("bookings.required"));
+    const startAt = new Date(bookingForm.start_at);
+    if (!bookingForm.start_at || Number.isNaN(startAt.getTime())) {
+      toast.error(t("bookings.startAtRequired", "Vui lòng chọn thời gian nhận phòng hợp lệ"));
+      return;
+    }
+
+    const endAt = new Date(bookingForm.end_at);
+    if (!bookingForm.end_at || Number.isNaN(endAt.getTime())) {
+      toast.error(t("bookings.endAtRequired", "Vui lòng chọn thời gian trả phòng hợp lệ"));
+      return;
+    }
+
+    if (startAt >= endAt) {
+      toast.error(t("bookings.invalidTimeRange", "Thời gian trả phòng phải sau thời gian nhận phòng"));
       return;
     }
 
@@ -370,8 +385,29 @@ export function BookingsPage() {
       bookingForm.guest_count <= 0
     ) {
       toast.error(
-        t("bookings.guestCount") || "Guest count must be a positive integer",
+        t("bookings.guestCountInvalid", "Số lượng khách phải là số nguyên lớn hơn 0"),
       );
+      return;
+    }
+
+    if (!bookingForm.guest_name.trim()) {
+      toast.error(t("bookings.guestNameRequired", "Vui lòng nhập tên khách hàng"));
+      return;
+    }
+
+    const phone = bookingForm.guest_phone.trim();
+    if (!phone) {
+      toast.error(t("bookings.guestPhoneRequired", "Vui lòng nhập số điện thoại khách hàng"));
+      return;
+    }
+    if (phone.replace(/\D/g, "").length < 8) {
+      toast.error(t("bookings.guestPhoneInvalid", "Số điện thoại không hợp lệ (tối thiểu 8 chữ số)"));
+      return;
+    }
+
+    const email = bookingForm.guest_email.trim();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      toast.error(t("bookings.guestEmailInvalid", "Địa chỉ email không hợp lệ"));
       return;
     }
 
@@ -495,7 +531,20 @@ export function BookingsPage() {
                     <td>
                       <b>{b.booking_code}</b>
                     </td>
-                    <td>{b.guest_name || "—"}</td>
+                    <td>
+                      <div>
+                        {b.guest_name ||
+                          b.guest_email ||
+                          b.profiles?.full_name ||
+                          b.profiles?.email ||
+                          "—"}
+                      </div>
+                      {b.guest_name && (b.guest_email || b.guest_phone) && (
+                        <small className="subline">
+                          {b.guest_email || b.guest_phone}
+                        </small>
+                      )}
+                    </td>
                     <td>{new Date(b.start_at).toLocaleString()}</td>
                     <td>
                       <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
@@ -579,24 +628,17 @@ export function BookingsPage() {
                               | "FAILED"
                               | "REFUNDED";
                             if (next === b.payment_status) return;
-                            let payAmount: number | undefined = b.total;
                             if (next === "PARTIAL") {
-                              const input = window.prompt(
-                                "Nhập số tiền đã thanh toán (₫):",
-                                String(Math.round(b.total / 2)),
-                              );
-                              if (input === null) return;
-                              const num = Number(input.replace(/[^0-9]/g, ""));
-                              if (!num || num <= 0) {
-                                toast.error("Số tiền không hợp lệ");
-                                return;
-                              }
-                              payAmount = num;
+                              setPartialPayTarget({
+                                booking: b,
+                                amount: Math.max(1000, Math.round(b.total / 2)),
+                              });
+                              return;
                             }
                             updatePaymentStatus.mutate({
                               id: b.id,
                               next,
-                              amount: payAmount,
+                              amount: b.total,
                               currentBookingStatus: b.status,
                             });
                           }}
@@ -655,13 +697,14 @@ export function BookingsPage() {
         description={t("management.bookingsDesc")}
         footer={
           <>
-            <button className="ghost" onClick={() => setCreateOpen(false)}>
+            <button type="button" className="ghost" onClick={() => setCreateOpen(false)}>
               {t("common.cancel")}
             </button>
             <button
+              type="submit"
               className="primary"
               form="booking-create-form"
-              disabled={createBooking.isPending || !bookingForm.end_at}
+              disabled={createBooking.isPending}
             >
               {createBooking.isPending ? t("common.loading") : t("common.save")}
             </button>
@@ -681,6 +724,7 @@ export function BookingsPage() {
           <form
             id="booking-create-form"
             className="form-grid"
+            noValidate
             onSubmit={submitBooking}
           >
             <label>
@@ -788,9 +832,9 @@ export function BookingsPage() {
               />
             </label>
             <label>
-              <span>{t("form.name")}</span>
+              <span>{t("form.name")} *</span>
               <input
-                placeholder="Tùy chọn"
+                placeholder="Nhập tên khách hàng"
                 value={bookingForm.guest_name}
                 onChange={(event) =>
                   setBookingForm({
@@ -801,9 +845,10 @@ export function BookingsPage() {
               />
             </label>
             <label>
-              <span>{t("bookings.phone")}</span>
+              <span>{t("bookings.phone")} *</span>
               <input
-                placeholder="Tùy chọn"
+                type="tel"
+                placeholder="Nhập số điện thoại"
                 value={bookingForm.guest_phone}
                 onChange={(event) =>
                   setBookingForm({
@@ -1059,24 +1104,17 @@ export function BookingsPage() {
                         | "FAILED"
                         | "REFUNDED";
                       if (next === detailBooking.payment_status) return;
-                      let payAmount: number | undefined = detailBooking.total;
                       if (next === "PARTIAL") {
-                        const input = window.prompt(
-                          "Nhập số tiền đã thanh toán (₫):",
-                          String(Math.round(detailBooking.total / 2)),
-                        );
-                        if (input === null) return;
-                        const num = Number(input.replace(/[^0-9]/g, ""));
-                        if (!num || num <= 0) {
-                          toast.error("Số tiền không hợp lệ");
-                          return;
-                        }
-                        payAmount = num;
+                        setPartialPayTarget({
+                          booking: detailBooking,
+                          amount: Math.max(1000, Math.round(detailBooking.total / 2)),
+                        });
+                        return;
                       }
                       updatePaymentStatus.mutate({
                         id: detailBooking.id,
                         next,
-                        amount: payAmount,
+                        amount: detailBooking.total,
                         currentBookingStatus: detailBooking.status,
                       });
                     }}
@@ -1147,7 +1185,13 @@ export function BookingsPage() {
                 <p className="muted" style={{ margin: "0 0 4px", fontSize: "0.8rem" }}>
                   Khách hàng
                 </p>
-                <b>{detailBooking.guest_name || "—"}</b>
+                <b>
+                  {detailBooking.guest_name ||
+                    detailBooking.guest_email ||
+                    detailBooking.profiles?.full_name ||
+                    detailBooking.profiles?.email ||
+                    "—"}
+                </b>
                 {detailBooking.guest_phone && (
                   <div style={{ fontSize: "0.85rem" }}>SĐT: {detailBooking.guest_phone}</div>
                 )}
@@ -1285,6 +1329,67 @@ export function BookingsPage() {
               </div>
             )}
           </div>
+        )}
+      </Modal>
+
+      {/* PARTIAL PAYMENT AMOUNT MODAL */}
+      <Modal
+        open={Boolean(partialPayTarget)}
+        onClose={() => setPartialPayTarget(null)}
+        title="Ghi nhận thanh toán một phần"
+        description={
+          partialPayTarget
+            ? `${partialPayTarget.booking.booking_code} · Tổng đơn: ${new Intl.NumberFormat("vi-VN").format(partialPayTarget.booking.total)} ₫`
+            : ""
+        }
+        footer={
+          <>
+            <button type="button" className="ghost" onClick={() => setPartialPayTarget(null)}>
+              {t("common.cancel", "Hủy")}
+            </button>
+            <button
+              type="submit"
+              className="primary"
+              form="partial-payment-form"
+              disabled={updatePaymentStatus.isPending}
+            >
+              {updatePaymentStatus.isPending ? t("common.loading", "Đang lưu...") : t("common.save", "Xác nhận")}
+            </button>
+          </>
+        }
+      >
+        {partialPayTarget && (
+          <form
+            id="partial-payment-form"
+            className="form-grid"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!partialPayTarget.amount || partialPayTarget.amount <= 0) {
+                toast.error("Số tiền không hợp lệ");
+                return;
+              }
+              updatePaymentStatus.mutate(
+                {
+                  id: partialPayTarget.booking.id,
+                  next: "PARTIAL",
+                  amount: partialPayTarget.amount,
+                  currentBookingStatus: partialPayTarget.booking.status,
+                },
+                { onSuccess: () => setPartialPayTarget(null) },
+              );
+            }}
+          >
+            <label className="span-2">
+              <span>Số tiền đã thanh toán (VNĐ)</span>
+              <MoneyInput
+                autoFocus
+                value={partialPayTarget.amount}
+                onChange={(val) =>
+                  setPartialPayTarget((prev) => (prev ? { ...prev, amount: val } : null))
+                }
+              />
+            </label>
+          </form>
         )}
       </Modal>
 

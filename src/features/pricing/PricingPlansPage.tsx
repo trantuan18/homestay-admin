@@ -18,6 +18,7 @@ import type { PricingPlan } from "../../types/api";
 import { Loading } from "../../components/ui/Loading";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { Modal } from "../../components/ui/Modal";
+import { MoneyInput } from "../../components/ui/MoneyInput";
 import { apiError } from "../../services/http";
 
 const defaultFormData: Partial<PricingPlan> = {
@@ -191,7 +192,7 @@ export function PricingPlansPage() {
                 >
                   <div>
                     <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                      <Tag size={19} color="var(--color-primary)" />
+                      <Tag size={19} color="var(--color-primary-text)" />
                       <h3 style={{ margin: 0, fontSize: "17px", fontWeight: 700 }}>
                         {plan.name}
                       </h3>
@@ -288,7 +289,7 @@ export function PricingPlansPage() {
                         fontWeight: 600,
                         fontSize: "13px",
                         marginBottom: "10px",
-                        color: "var(--color-primary)",
+                        color: "var(--color-primary-text)",
                       }}
                     >
                       <Clock size={16} /> Giờ lẻ & Combo lẻ
@@ -435,7 +436,7 @@ export function PricingPlansPage() {
         description="Điền thông tin chi tiết các mức giá giờ lẻ, qua đêm, ngày đêm và phụ thu"
         footer={
           <>
-            <button className="ghost" onClick={() => setModalOpen(false)}>
+            <button type="button" className="ghost" onClick={() => setModalOpen(false)}>
               {t("common.cancel", "Hủy")}
             </button>
             <button
@@ -552,52 +553,37 @@ export function PricingPlansPage() {
           </label>
           <label>
             <span>Giá cho số giờ đầu tiên (₫)</span>
-            <input
-              type="number"
-              min="0"
-              step="1000"
+            <MoneyInput
               value={formData.hourly_first_price ?? 249000}
-              onChange={(e) => setFormData({ ...formData, hourly_first_price: Number(e.target.value) })}
+              onChange={(val) => setFormData({ ...formData, hourly_first_price: val })}
             />
           </label>
           <label className="span-2">
             <span>Giá mỗi giờ tiếp theo (₫/h)</span>
-            <input
-              type="number"
-              min="0"
-              step="1000"
+            <MoneyInput
               value={formData.hourly_next_price ?? 69000}
-              onChange={(e) => setFormData({ ...formData, hourly_next_price: Number(e.target.value) })}
+              onChange={(val) => setFormData({ ...formData, hourly_next_price: val })}
             />
           </label>
           <label>
             <span>Combo 4 giờ (₫)</span>
-            <input
-              type="number"
-              min="0"
-              step="1000"
+            <MoneyInput
               value={formData.combo_4h_price ?? 359000}
-              onChange={(e) => setFormData({ ...formData, combo_4h_price: Number(e.target.value) })}
+              onChange={(val) => setFormData({ ...formData, combo_4h_price: val })}
             />
           </label>
           <label>
             <span>Combo 6 giờ (₫)</span>
-            <input
-              type="number"
-              min="0"
-              step="1000"
+            <MoneyInput
               value={formData.combo_6h_price ?? 416000}
-              onChange={(e) => setFormData({ ...formData, combo_6h_price: Number(e.target.value) })}
+              onChange={(val) => setFormData({ ...formData, combo_6h_price: val })}
             />
           </label>
           <label>
             <span>Combo ban ngày 10h–19h (₫)</span>
-            <input
-              type="number"
-              min="0"
-              step="1000"
+            <MoneyInput
               value={formData.combo_8h_price ?? 479000}
-              onChange={(e) => setFormData({ ...formData, combo_8h_price: Number(e.target.value) })}
+              onChange={(val) => setFormData({ ...formData, combo_8h_price: val })}
             />
           </label>
 
@@ -623,22 +609,16 @@ export function PricingPlansPage() {
           </label>
           <label>
             <span>Giá qua đêm T2 – T5 (₫)</span>
-            <input
-              type="number"
-              min="0"
-              step="1000"
+            <MoneyInput
               value={formData.overnight_weekday_price ?? 429000}
-              onChange={(e) => setFormData({ ...formData, overnight_weekday_price: Number(e.target.value) })}
+              onChange={(val) => setFormData({ ...formData, overnight_weekday_price: val })}
             />
           </label>
           <label>
             <span>Giá qua đêm T6 – CN (₫)</span>
-            <input
-              type="number"
-              min="0"
-              step="1000"
+            <MoneyInput
               value={formData.overnight_weekend_price ?? 499000}
-              onChange={(e) => setFormData({ ...formData, overnight_weekend_price: Number(e.target.value) })}
+              onChange={(val) => setFormData({ ...formData, overnight_weekend_price: val })}
             />
           </label>
 
@@ -664,22 +644,16 @@ export function PricingPlansPage() {
           </label>
           <label>
             <span>Combo ngày đêm T2 – T5 (₫)</span>
-            <input
-              type="number"
-              min="0"
-              step="1000"
+            <MoneyInput
               value={formData.daily_weekday_price ?? 599000}
-              onChange={(e) => setFormData({ ...formData, daily_weekday_price: Number(e.target.value) })}
+              onChange={(val) => setFormData({ ...formData, daily_weekday_price: val })}
             />
           </label>
           <label>
             <span>Combo ngày đêm T6 – CN (₫)</span>
-            <input
-              type="number"
-              min="0"
-              step="1000"
+            <MoneyInput
               value={formData.daily_weekend_price ?? 699000}
-              onChange={(e) => setFormData({ ...formData, daily_weekend_price: Number(e.target.value) })}
+              onChange={(val) => setFormData({ ...formData, daily_weekend_price: val })}
             />
           </label>
 
@@ -698,22 +672,16 @@ export function PricingPlansPage() {
           </label>
           <label>
             <span>Phụ thu khách thêm từ người thứ {Number(formData.standard_guest_count || 2) + 1} (₫/người)</span>
-            <input
-              type="number"
-              min="0"
-              step="1000"
+            <MoneyInput
               value={formData.extra_guest_fee ?? 100000}
-              onChange={(e) => setFormData({ ...formData, extra_guest_fee: Number(e.target.value) })}
+              onChange={(val) => setFormData({ ...formData, extra_guest_fee: val })}
             />
           </label>
           <label className="span-2">
             <span>Phụ thu ngày lễ tết (₫/phòng/đêm)</span>
-            <input
-              type="number"
-              min="0"
-              step="1000"
+            <MoneyInput
               value={formData.holiday_surcharge ?? 100000}
-              onChange={(e) => setFormData({ ...formData, holiday_surcharge: Number(e.target.value) })}
+              onChange={(val) => setFormData({ ...formData, holiday_surcharge: val })}
             />
           </label>
         </form>

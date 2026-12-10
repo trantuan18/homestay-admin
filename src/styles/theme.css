@@ -1,6 +1,7 @@
 :root {
   --color-primary: #d8ff3e;
   --color-primary-strong: #b9e600;
+  --color-primary-text: #4d6b00;
   --color-bg: #f6f7f4;
   --color-surface: #fff;
   --color-surface-2: #f0f2ed;
@@ -27,6 +28,14 @@
   --color-overlay: rgba(7, 10, 12, 0.62);
   --color-decoration: #eff6d4;
   --color-modal-shadow: 0 30px 80px rgba(0, 0, 0, 0.3);
+  /* Alias variables used in notification dropdown & gantt */
+  --border: var(--color-border);
+  --accent: var(--color-primary);
+  --accent-subtle: rgba(216, 255, 62, 0.1);
+  --text-muted: var(--color-muted);
+  --danger: var(--color-error);
+  --color-text-secondary: var(--color-muted);
+  --color-primary-soft: rgba(216, 255, 62, 0.12);
   --radius-sm: 10px;
   --radius-md: 16px;
   --radius-lg: 22px;
@@ -53,12 +62,22 @@ textarea {
   font: inherit;
   color: inherit;
 }
+/* Consistent focus-visible outline for keyboard navigation */
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+/* Remove default focus for mouse users */
+:focus:not(:focus-visible) {
+  outline: none;
+}
 a,
 svg {
   color: inherit;
 }
 .dark {
   color-scheme: dark;
+  --color-primary-text: #d8ff3e;
   --color-bg: #111511;
   --color-surface: #191d18;
   --color-surface-2: #20251f;
@@ -85,4 +104,12 @@ svg {
   --color-decoration: #29351e;
   --color-modal-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
   --shadow: 0 12px 35px rgba(0, 0, 0, 0.22);
+  /* Alias variables for dark mode */
+  --border: var(--color-border);
+  --accent: var(--color-primary);
+  --accent-subtle: rgba(216, 255, 62, 0.08);
+  --text-muted: var(--color-muted);
+  --danger: var(--color-error);
+  --color-text-secondary: var(--color-muted);
+  --color-primary-soft: rgba(216, 255, 62, 0.08);
 }

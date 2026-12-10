@@ -638,6 +638,7 @@ tr:last-child td {
   margin-bottom: 16px;
 }
 .pagination {
+  display: flex;
   justify-content: space-between;
   align-items: center;
   border-top: 1px solid var(--color-border);
@@ -659,10 +660,12 @@ label input {
   border-radius: 10px;
   padding: 10px 12px;
   outline: none;
+  font-size: 13px;
 }
 .toolbar input:focus,
 label input:focus {
   border-color: var(--color-focus);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-focus) 15%, transparent);
 }
 .subline {
   display: block;
@@ -681,6 +684,7 @@ label input:focus {
   place-items: center;
   color: var(--color-muted);
   gap: 10px;
+  text-align: center;
 }
 .spinner {
   width: 24px;
@@ -775,7 +779,7 @@ label input:focus {
   background: var(--color-primary);
   border-radius: 999px;
 }
-@media (max-width: 1024px) {
+@media (max-width: 860px) {
   .stats {
     grid-template-columns: repeat(2, 1fr);
   }
@@ -783,14 +787,14 @@ label input:focus {
     grid-template-columns: 1fr;
   }
   .content {
-    padding: 24px;
+    padding: 20px 16px;
   }
-  .sidebar {
+  .sidebar:not(.mobile-open) {
     width: 78px;
   }
-  .sidebar .brand-copy,
-  .sidebar nav span,
-  .sidebar-bottom {
+  .sidebar:not(.mobile-open) .brand-copy,
+  .sidebar:not(.mobile-open) nav span,
+  .sidebar:not(.mobile-open) .sidebar-bottom {
     display: none;
   }
   .main {
@@ -798,30 +802,69 @@ label input:focus {
     width: calc(100% - 78px);
   }
 }
+/* Mobile Navigation Drawer */
+.mobile-menu-btn {
+  display: none;
+}
+.mobile-overlay {
+  display: none;
+}
 @media (max-width: 640px) {
+  .mobile-menu-btn {
+    display: inline-flex;
+    margin-right: 8px;
+  }
+  .mobile-overlay {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    z-index: 99;
+    backdrop-filter: blur(3px);
+  }
   .sidebar {
-    display: none;
+    display: flex !important;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 260px !important;
+    z-index: 100;
+    transform: translateX(-100%);
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.35);
+  }
+  .sidebar.mobile-open {
+    transform: translateX(0);
+  }
+  .sidebar.mobile-open .brand-copy,
+  .sidebar.mobile-open nav span,
+  .sidebar.mobile-open .sidebar-bottom {
+    display: block !important;
+    opacity: 1 !important;
+    max-width: 200px !important;
   }
   .main,
   .sidebar.collapsed ~ .main {
-    margin-left: 0;
-    width: 100%;
+    margin-left: 0 !important;
+    width: 100% !important;
   }
   header {
     padding: 0 16px;
+    height: 60px;
   }
   .crumb {
     display: none;
   }
   .content {
-    padding: 18px 14px;
+    padding: 16px 12px;
   }
   .page-head {
     align-items: flex-start;
     flex-direction: column;
   }
   .page-head h1 {
-    font-size: 25px;
+    font-size: 24px;
   }
   .stats {
     grid-template-columns: 1fr;
@@ -833,11 +876,8 @@ label input:focus {
     width: 100%;
     margin-right: 0;
   }
-  .header-actions .icon-btn:first-child {
-    display: none;
-  }
   .login-card {
-    padding: 26px;
+    padding: 24px 18px;
   }
 }
 
@@ -1274,6 +1314,34 @@ button {
   justify-content: center;
   gap: 7px;
 }
+/* Badge component (used in dashboard booking detail modal) */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--color-surface-2);
+  color: var(--color-muted);
+  border: 1px solid var(--color-border);
+}
+.badge-success {
+  background: var(--color-status-success-bg);
+  color: var(--color-success);
+  border-color: rgba(33, 134, 91, 0.2);
+}
+.badge-warning {
+  background: var(--color-status-warning-bg);
+  color: var(--color-warning);
+  border-color: rgba(168, 106, 0, 0.2);
+}
+.badge-error {
+  background: var(--color-status-error-bg);
+  color: var(--color-error);
+  border-color: rgba(200, 68, 68, 0.2);
+}
 .toolbar-meta,
 .chart-note {
   font-size: 12px;
@@ -1306,7 +1374,7 @@ button {
   flex-direction: column;
   gap: 7px;
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 600;
   color: var(--color-text);
 }
 .form-grid label span {
@@ -1353,6 +1421,8 @@ button {
   width: min(760px, 100%);
   max-height: 90vh;
   overflow: auto;
+  overflow-y: auto;
+  scroll-behavior: smooth;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: 18px;
@@ -1382,15 +1452,6 @@ button {
   gap: 10px;
   padding: 16px 22px;
   border-top: 1px solid var(--color-border);
-}
-.icon-btn {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  border: 1px solid var(--color-border);
-  background: transparent;
-  color: var(--color-text);
-  cursor: pointer;
 }
 .analytics-stats {
   margin-top: 18px;
@@ -1799,9 +1860,9 @@ button {
 }
 
 .gantt-btn-lock.active {
-  background: var(--color-primary-soft, #eff6ff);
-  color: var(--color-primary-strong, #1d4ed8);
-  border-color: var(--color-primary, #3b82f6);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-text);
+  border-color: var(--color-primary-strong);
   font-weight: 700;
 }
 
@@ -2025,7 +2086,49 @@ button {
   border-color: var(--color-border);
 }
 
-/* Notification badge dark mode */
-.dark .notif-wrapper .icon-btn span {
-  background: var(--color-error);
+/* Notification wrapper and dropdown */
+.notif-wrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.notif-dropdown {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 340px;
+  max-height: 420px;
+  overflow-y: auto;
+  z-index: 1000;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+/* Money input with formatted display & currency suffix */
+.money-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+.money-input-wrap .money-input-field {
+  width: 100%;
+  padding-right: 34px !important;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.money-input-suffix {
+  position: absolute;
+  right: 12px;
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 700;
+  pointer-events: none;
+  user-select: none;
 }

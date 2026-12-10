@@ -9,6 +9,7 @@ import { Loading } from "../../components/ui/Loading";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import { Modal } from "../../components/ui/Modal";
+import { MoneyInput } from "../../components/ui/MoneyInput";
 import { RoomBookingGantt } from "../../components/ui/RoomBookingGantt";
 import { BookingReceiptModal } from "../bookings/BookingReceiptModal";
 import type { Booking } from "../../types/api";
@@ -46,6 +47,10 @@ export function DashboardPage() {
   const [selectedRoomIds, setSelectedRoomIds] = useState<string[]>([]);
   const [detailBooking, setDetailBooking] = useState<Booking | null>(null);
   const [receiptBooking, setReceiptBooking] = useState<Booking | null>(null);
+  const [partialPayTarget, setPartialPayTarget] = useState<{
+    booking: Booking;
+    amount: number;
+  } | null>(null);
   const qc = useQueryClient();
 
   // Quick preset helper
@@ -310,7 +315,11 @@ export function DashboardPage() {
       <div className="page-head">
         <div>
           <p className="eyebrow">{t("dashboard.eyebrow")}</p>
-          <h1>{t(`dashboard.greeting.${greeting}`, { name: "Admin" })}</h1>
+          <h1>
+            {t(`dashboard.greeting.${greeting}`, {
+              name: localStorage.getItem("user_name") || "Admin",
+            })}
+          </h1>
           <p className="muted">{t("dashboard.description")}</p>
         </div>
         <button
@@ -567,9 +576,17 @@ export function DashboardPage() {
                         <b>{b.booking_code}</b>
                       </td>
                       <td>
-                        <div>{b.guest_name || "—"}</div>
-                        {b.guest_phone && (
-                          <small className="muted">{b.guest_phone}</small>
+                        <div>
+                          {b.guest_name ||
+                            b.guest_email ||
+                            b.profiles?.full_name ||
+                            b.profiles?.email ||
+                            "—"}
+                        </div>
+                        {(b.guest_phone || b.guest_email) && (
+                          <small className="muted">
+                            {b.guest_phone || b.guest_email}
+                          </small>
                         )}
                       </td>
                       <td>{b.rooms?.name || "—"}</td>
@@ -731,24 +748,17 @@ export function DashboardPage() {
                         | "FAILED"
                         | "REFUNDED";
                       if (next === detailBooking.payment_status) return;
-                      let payAmount: number | undefined = detailBooking.total;
                       if (next === "PARTIAL") {
-                        const input = window.prompt(
-                          "Nhập số tiền đã thanh toán (₫):",
-                          String(Math.round(detailBooking.total / 2)),
-                        );
-                        if (input === null) return;
-                        const num = Number(input.replace(/[^0-9]/g, ""));
-                        if (!num || num <= 0) {
-                          toast.error("Số tiền không hợp lệ");
-                          return;
-                        }
-                        payAmount = num;
+                        setPartialPayTarget({
+                          booking: detailBooking,
+                          amount: Math.max(1000, Math.round(detailBooking.total / 2)),
+                        });
+                        return;
                       }
                       updatePaymentStatus.mutate({
                         id: detailBooking.id,
                         next,
-                        amount: payAmount,
+                        amount: detailBooking.total,
                         currentBookingStatus: detailBooking.status,
                       });
                     }}
@@ -937,6 +947,67 @@ export function DashboardPage() {
       </Modal>
 
       {/* BOOKING RECEIPT MODAL */}
+      {/* PARTIAL PAYMENT AMOUNT MODAL */}
+      <Modal
+        open={Boolean(partialPayTarget)}
+        onClose={() => setPartialPayTarget(null)}
+        title="Ghi nhận thanh toán một phần"
+        description={
+          partialPayTarget
+            ? `${partialPayTarget.booking.booking_code} · Tổng đơn: ${money(partialPayTarget.booking.total)}`
+            : ""
+        }
+        footer={
+          <>
+            <button type="button" className="ghost" onClick={() => setPartialPayTarget(null)}>
+              {t("common.cancel", "Hủy")}
+            </button>
+            <button
+              type="submit"
+              className="primary"
+              form="dashboard-partial-payment-form"
+              disabled={updatePaymentStatus.isPending}
+            >
+              {updatePaymentStatus.isPending ? t("common.loading", "Đang lưu...") : t("common.save", "Xác nhận")}
+            </button>
+          </>
+        }
+      >
+        {partialPayTarget && (
+          <form
+            id="dashboard-partial-payment-form"
+            className="form-grid"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!partialPayTarget.amount || partialPayTarget.amount <= 0) {
+                toast.error("Số tiền không hợp lệ");
+                return;
+              }
+              updatePaymentStatus.mutate(
+                {
+                  id: partialPayTarget.booking.id,
+                  next: "PARTIAL",
+                  amount: partialPayTarget.amount,
+                  currentBookingStatus: partialPayTarget.booking.status,
+                },
+                { onSuccess: () => setPartialPayTarget(null) },
+              );
+            }}
+          >
+            <label className="span-2">
+              <span>Số tiền đã thanh toán (VNĐ)</span>
+              <MoneyInput
+                autoFocus
+                value={partialPayTarget.amount}
+                onChange={(val) =>
+                  setPartialPayTarget((prev) => (prev ? { ...prev, amount: val } : null))
+                }
+              />
+            </label>
+          </form>
+        )}
+      </Modal>
+
       {receiptBooking && (
         <BookingReceiptModal
           booking={receiptBooking}
