@@ -6,12 +6,15 @@
   --color-surface: #fff;
   --color-surface-2: #f0f2ed;
   --color-text: #172016;
-  --color-muted: #70776e;
+  --color-muted: #60695e;
   --color-border: #e4e8df;
-  --color-success: #21865b;
-  --color-warning: #a86a00;
-  --color-error: #c84444;
-  --color-info: #3978c7;
+  --color-control-border: #818a7d;
+  --color-success: #176d48;
+  --color-warning: #885300;
+  --color-error: #aa3035;
+  --color-on-error: #fff;
+  --color-info: #27609f;
+  --color-purple: #6d3bb3;
   --color-on-primary: #131810;
   --color-sidebar-bg: #141814;
   --color-sidebar-text: #eef2ea;
@@ -24,7 +27,7 @@
   --color-status-warning-bg: #fff2d9;
   --color-status-error-bg: #fbe7e7;
   --color-status-info-bg: #e7f0ff;
-  --color-focus: #a9c63e;
+  --color-focus: #628315;
   --color-overlay: rgba(7, 10, 12, 0.62);
   --color-decoration: #eff6d4;
   --color-modal-shadow: 0 30px 80px rgba(0, 0, 0, 0.3);
@@ -62,6 +65,11 @@ textarea {
   font: inherit;
   color: inherit;
 }
+input::placeholder,
+textarea::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
+}
 /* Consistent focus-visible outline for keyboard navigation */
 :focus-visible {
   outline: 2px solid var(--color-focus);
@@ -75,7 +83,7 @@ a,
 svg {
   color: inherit;
 }
-.dark {
+:root.dark {
   color-scheme: dark;
   --color-primary-text: #d8ff3e;
   --color-bg: #111511;
@@ -84,10 +92,13 @@ svg {
   --color-text: #f2f5ed;
   --color-muted: #9aa398;
   --color-border: #30372f;
+  --color-control-border: #657261;
   --color-success: #34d399;
   --color-warning: #fbbf24;
   --color-error: #f87171;
+  --color-on-error: #261010;
   --color-info: #60a5fa;
+  --color-purple: #c4a4ff;
   --color-sidebar-bg: #0d100d;
   --color-sidebar-text: #f2f5ed;
   --color-sidebar-muted: #b2bcb0;

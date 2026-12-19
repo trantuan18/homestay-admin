@@ -22,6 +22,7 @@ import {
   Tag,
 } from "lucide-react";
 import { useUIStore } from "../store/ui";
+import { clearSession } from "../services/session";
 import { logout } from "../features/auth/api";
 import { notificationsApi } from "../features/dashboard/api";
 
@@ -45,7 +46,11 @@ export function MainLayout({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const [notifOpen, setNotifOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileLocationKey, setMobileLocationKey] = useState<string>();
+  const mobileOpen = mobileLocationKey === loc.key;
+  if (mobileLocationKey !== undefined && !mobileOpen) {
+    setMobileLocationKey(undefined);
+  }
   const notifRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
 
@@ -94,40 +99,28 @@ export function MainLayout({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // Close mobile drawer on route change
-  useEffect(() => {
-    setMobileOpen(false);
-  }, [loc.pathname]);
-
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", dark);
-    document.body.classList.toggle("dark", dark);
-    return () => {
-      document.documentElement.classList.remove("dark");
-      document.body.classList.remove("dark");
-    };
-  }, [dark]);
-
   const changeLang = () =>
     i18n.changeLanguage(i18n.language === "vi" ? "en" : "vi");
 
   const signOut = async () => {
     try {
       await logout();
+    } catch {
+      // The local session can still be closed if the API is unavailable.
     } finally {
-      localStorage.clear();
+      clearSession();
       qc.clear();
-      navigate("/login");
+      navigate("/login", { replace: true });
     }
   };
 
   return (
-    <div className={`app ${dark ? "dark" : ""}`}>
+    <div className="app">
       {/* Mobile Drawer Overlay */}
       {mobileOpen && (
         <div
           className="mobile-overlay"
-          onClick={() => setMobileOpen(false)}
+          onClick={() => setMobileLocationKey(undefined)}
           aria-hidden="true"
         />
       )}
@@ -152,7 +145,7 @@ export function MainLayout({ children }: { children: ReactNode }) {
               className={loc.pathname === to ? "active" : ""}
               onClick={() => {
                 navigate(to);
-                setMobileOpen(false);
+                setMobileLocationKey(undefined);
               }}
               title={sidebarCollapsed ? t(key) : undefined}
             >
@@ -193,7 +186,7 @@ export function MainLayout({ children }: { children: ReactNode }) {
             {/* Mobile Hamburger Button */}
             <button
               className="icon-btn mobile-menu-btn"
-              onClick={() => setMobileOpen(!mobileOpen)}
+              onClick={() => setMobileLocationKey(mobileOpen ? undefined : loc.key)}
               aria-label="Open navigation menu"
               title="Menu"
             >
@@ -210,6 +203,7 @@ export function MainLayout({ children }: { children: ReactNode }) {
             <div className="notif-wrapper" ref={notifRef}>
               <button
                 className="icon-btn"
+                style={{ position: "relative" }}
                 onClick={() => setNotifOpen(!notifOpen)}
                 aria-label="Notifications"
                 title={t("notifications.title", "Thông báo")}
@@ -221,8 +215,8 @@ export function MainLayout({ children }: { children: ReactNode }) {
                       position: "absolute",
                       top: "2px",
                       right: "2px",
-                      background: "var(--danger, #ef4444)",
-                      color: "white",
+                      background: "var(--color-error)",
+                      color: "var(--color-on-error)",
                       fontSize: "0.65rem",
                       fontWeight: "bold",
                       borderRadius: "10px",
@@ -277,7 +271,7 @@ export function MainLayout({ children }: { children: ReactNode }) {
                               ? "transparent"
                               : "var(--accent-subtle, rgba(99,102,241,0.08))",
                             cursor: "pointer",
-                            borderLeft: n.read_at ? "none" : "3px solid var(--accent)",
+                            borderLeft: n.read_at ? "none" : "3px solid var(--color-primary-text)",
                             transition: "background 0.2s",
                           }}
                         >

@@ -134,7 +134,7 @@ export function AuditLogsPage() {
                 filteredLogs.map((log) => (
                   <tr key={log.id}>
                     <td>
-                      <span className="role-chip" style={{ background: "var(--accent-muted, rgba(99,102,241,0.1))", color: "var(--accent)" }}>
+                      <span className="role-chip" style={{ background: "var(--color-primary-soft)", color: "var(--color-primary-text)" }}>
                         {log.action}
                       </span>
                     </td>
@@ -217,7 +217,7 @@ export function AuditLogsPage() {
                 </p>
                 <pre
                   style={{
-                    background: "var(--surface-sunken, #0f172a)",
+                    background: "var(--color-surface-2)",
                     padding: "0.75rem",
                     borderRadius: "6px",
                     overflowX: "auto",
@@ -235,7 +235,7 @@ export function AuditLogsPage() {
                 </p>
                 <pre
                   style={{
-                    background: "var(--surface-sunken, #0f172a)",
+                    background: "var(--color-surface-2)",
                     padding: "0.75rem",
                     borderRadius: "6px",
                     overflowX: "auto",

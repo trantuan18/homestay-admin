@@ -5,12 +5,13 @@ import toast from "react-hot-toast";
 import { login, getMe } from "./api";
 import { apiError } from "../../services/http";
 import { queryClient } from "../../services/query";
+import { clearSession } from "../../services/session";
 
 export function LoginPage() {
   const { t } = useTranslation();
   const nav = useNavigate();
-  const [email, setEmail] = useState("admin@admin.com");
-  const [password, setPassword] = useState("admin");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -20,8 +21,7 @@ export function LoginPage() {
     }
     setLoading(true);
     try {
-      localStorage.removeItem("access_token");
-      localStorage.removeItem("refresh_token");
+      clearSession();
       const data = await login({ email, password });
       const accessToken = data.session?.access_token || data.access_token;
       const refreshToken = data.session?.refresh_token || data.refresh_token;
@@ -35,23 +35,24 @@ export function LoginPage() {
       }
 
       const me = await getMe();
-      if (me.user?.id) localStorage.setItem("user_id", me.user.id);
-      localStorage.setItem("user_role", me.role || "CUSTOMER");
-      if (me.profile?.full_name) {
-        localStorage.setItem("user_name", me.profile.full_name);
-      }
-
       if (!["ADMIN", "SUPER_ADMIN"].includes(me.role)) {
-        localStorage.clear();
+        clearSession();
         toast.error(t("auth.invalidRole"));
         return;
+      }
+
+      if (me.user?.id) localStorage.setItem("user_id", me.user.id);
+      localStorage.setItem("user_role", me.role);
+      if (me.profile?.full_name) {
+        localStorage.setItem("user_name", me.profile.full_name);
       }
 
       // Clear all cached query errors from previous sessions
       queryClient.clear();
       toast.success(t("common.success"));
-      nav("/admin");
+      nav("/admin", { replace: true });
     } catch (error) {
+      clearSession();
       toast.error(`${t("auth.loginFailed")}: ${apiError(error)}`);
     } finally {
       setLoading(false);

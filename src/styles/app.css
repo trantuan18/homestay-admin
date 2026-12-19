@@ -583,7 +583,7 @@ tr:last-child td {
 }
 .role-chip.role-super_admin {
   background: rgba(168, 85, 247, 0.14);
-  color: #c084fc;
+  color: var(--color-purple);
   border-color: rgba(168, 85, 247, 0.35);
 }
 .role-chip.role-admin {
@@ -654,7 +654,7 @@ tr:last-child td {
 .toolbar input,
 .toolbar select,
 label input {
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-control-border);
   background: var(--color-bg);
   color: var(--color-text);
   border-radius: 10px;
@@ -663,6 +663,7 @@ label input {
   font-size: 13px;
 }
 .toolbar input:focus,
+.toolbar select:focus,
 label input:focus {
   border-color: var(--color-focus);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-focus) 15%, transparent);
@@ -1385,7 +1386,7 @@ button {
 .form-grid select,
 .form-grid textarea {
   width: 100%;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-control-border);
   background: var(--color-surface-2);
   color: var(--color-text);
   border-radius: 10px;
@@ -1399,9 +1400,19 @@ button {
 .form-grid input:focus,
 .form-grid select:focus,
 .form-grid textarea:focus {
-  border-color: var(--color-primary);
+  border-color: var(--color-focus);
   box-shadow: 0 0 0 3px
-    color-mix(in srgb, var(--color-primary) 10%, transparent);
+    color-mix(in srgb, var(--color-focus) 15%, transparent);
+}
+.pricing-form-heading {
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-primary-text);
+  font-size: 14px;
+  font-weight: 600;
+  padding-bottom: 4px;
+}
+.pricing-form-heading:not(:first-child) {
+  margin-top: 10px;
 }
 .span-2 {
   grid-column: span 2;
@@ -2054,21 +2065,6 @@ button {
   fill: var(--color-error);
 }
 
-/* Dark theme badge fixes */
-.dark .badge {
-  background: var(--color-surface-2);
-  color: var(--color-text);
-  border: 1px solid var(--color-border);
-}
-.dark .badge-success {
-  background: var(--color-status-success-bg);
-  color: var(--color-success);
-}
-.dark .badge-warning {
-  background: var(--color-status-warning-bg);
-  color: var(--color-warning);
-}
-
 /* Booking date filter label for dark mode */
 .dark .booking-date-filter span {
   color: var(--color-muted);
@@ -2076,14 +2072,13 @@ button {
 .dark .booking-date-filter input {
   background: var(--color-surface-2);
   color: var(--color-text);
-  border-color: var(--color-border);
+  border-color: var(--color-control-border);
 }
 
 /* Toolbar select dark mode */
 .dark .toolbar select {
   background: var(--color-surface-2);
   color: var(--color-text);
-  border-color: var(--color-border);
 }
 
 /* Notification wrapper and dropdown */
@@ -2108,6 +2103,18 @@ button {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
+}
+
+@media (max-width: 640px) {
+  .notif-wrapper {
+    position: static;
+  }
+
+  .notif-dropdown {
+    top: calc(100% + 6px);
+    right: 12px;
+    width: min(340px, calc(100% - 24px));
+  }
 }
 
 /* Money input with formatted display & currency suffix */

@@ -6,7 +6,6 @@ import {
   Plus,
   Pencil,
   Trash2,
-  CheckCircle2,
   Clock,
   Moon,
   CalendarDays,
@@ -171,7 +170,7 @@ export function PricingPlansPage() {
                 key={plan.id}
                 style={{
                   border: plan.is_default
-                    ? "2px solid var(--color-primary)"
+                    ? "2px solid var(--color-primary-text)"
                     : "1px solid var(--color-border)",
                   borderRadius: "var(--radius-md)",
                   padding: "20px",
@@ -227,7 +226,6 @@ export function PricingPlansPage() {
                           style={{
                             fontWeight: 500,
                             fontSize: "12px",
-                            opacity: 0.7,
                             background: "var(--color-surface-2)",
                           }}
                         >
@@ -335,7 +333,7 @@ export function PricingPlansPage() {
                         fontWeight: 600,
                         fontSize: "13px",
                         marginBottom: "10px",
-                        color: "#8b5cf6",
+                        color: "var(--color-purple)",
                       }}
                     >
                       <Moon size={16} /> Giá qua đêm ({plan.overnight_check_in || "22h"} – {plan.overnight_check_out || "9h"})
@@ -347,7 +345,7 @@ export function PricingPlansPage() {
                       </div>
                       <div style={{ display: "flex", justifyContent: "space-between" }}>
                         <span className="muted">Thứ 6 – Chủ Nhật:</span>
-                        <b style={{ color: "var(--color-primary)" }}>{formatVND(plan.overnight_weekend_price)}</b>
+                        <b style={{ color: "var(--color-primary-text)" }}>{formatVND(plan.overnight_weekend_price)}</b>
                       </div>
                     </div>
                   </div>
@@ -368,7 +366,7 @@ export function PricingPlansPage() {
                         fontWeight: 600,
                         fontSize: "13px",
                         marginBottom: "10px",
-                        color: "#f59e0b",
+                        color: "var(--color-warning)",
                       }}
                     >
                       <CalendarDays size={16} /> Combo ngày đêm ({plan.daily_check_in || "14h"} – {plan.daily_check_out || "11h"})
@@ -380,7 +378,7 @@ export function PricingPlansPage() {
                       </div>
                       <div style={{ display: "flex", justifyContent: "space-between" }}>
                         <span className="muted">Thứ 6 – Chủ Nhật:</span>
-                        <b style={{ color: "var(--color-primary)" }}>{formatVND(plan.daily_weekend_price)}</b>
+                        <b style={{ color: "var(--color-primary-text)" }}>{formatVND(plan.daily_weekend_price)}</b>
                       </div>
                     </div>
                   </div>
@@ -401,7 +399,7 @@ export function PricingPlansPage() {
                         fontWeight: 600,
                         fontSize: "13px",
                         marginBottom: "10px",
-                        color: "#10b981",
+                        color: "var(--color-success)",
                       }}
                     >
                       <Users size={16} /> Chính sách phụ thu
@@ -476,7 +474,7 @@ export function PricingPlansPage() {
           }}
         >
           {/* Section 1: Thông tin cơ bản */}
-          <div className="span-2" style={{ fontWeight: 600, fontSize: "14px", borderBottom: "1px solid var(--color-border)", paddingBottom: "4px", color: "var(--color-primary)" }}>
+          <div className="span-2 pricing-form-heading">
             1. THÔNG TIN CƠ BẢN
           </div>
           <label className="span-2">
@@ -539,7 +537,7 @@ export function PricingPlansPage() {
           </label>
 
           {/* Section 2: Giờ lẻ & combo lẻ */}
-          <div className="span-2" style={{ fontWeight: 600, fontSize: "14px", borderBottom: "1px solid var(--color-border)", paddingBottom: "4px", marginTop: "10px", color: "var(--color-primary)" }}>
+          <div className="span-2 pricing-form-heading">
             2. GIỜ LẺ VÀ COMBO LẺ
           </div>
           <label>
@@ -588,7 +586,7 @@ export function PricingPlansPage() {
           </label>
 
           {/* Section 3: Giá qua đêm */}
-          <div className="span-2" style={{ fontWeight: 600, fontSize: "14px", borderBottom: "1px solid var(--color-border)", paddingBottom: "4px", marginTop: "10px", color: "var(--color-primary)" }}>
+          <div className="span-2 pricing-form-heading">
             3. GIÁ QUA ĐÊM (Mặc định 22h – 9h)
           </div>
           <label>
@@ -623,7 +621,7 @@ export function PricingPlansPage() {
           </label>
 
           {/* Section 4: Combo ngày đêm */}
-          <div className="span-2" style={{ fontWeight: 600, fontSize: "14px", borderBottom: "1px solid var(--color-border)", paddingBottom: "4px", marginTop: "10px", color: "var(--color-primary)" }}>
+          <div className="span-2 pricing-form-heading">
             4. COMBO NGÀY ĐÊM (Mặc định 14h – 11h)
           </div>
           <label>
@@ -658,7 +656,7 @@ export function PricingPlansPage() {
           </label>
 
           {/* Section 5: Phụ thu & Số người */}
-          <div className="span-2" style={{ fontWeight: 600, fontSize: "14px", borderBottom: "1px solid var(--color-border)", paddingBottom: "4px", marginTop: "10px", color: "var(--color-primary)" }}>
+          <div className="span-2 pricing-form-heading">
             5. CHÍNH SÁCH PHỤ THU
           </div>
           <label>

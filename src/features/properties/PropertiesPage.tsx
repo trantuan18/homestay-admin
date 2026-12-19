@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -272,30 +272,29 @@ export function PropertiesPage() {
         )}
       </div>
 
-      <PropertyForm
-        open={open}
-        property={editing}
-        pricingPlans={pricingPlans.data || []}
-        busy={mutation.isPending}
-        onClose={() => {
-          setOpen(false);
-          setEditing(null);
-        }}
-        onSubmit={(payload) => mutation.mutate({ id: editing?.id, payload })}
-      />
+      {open && (
+        <PropertyForm
+          property={editing}
+          pricingPlans={pricingPlans.data || []}
+          busy={mutation.isPending}
+          onClose={() => {
+            setOpen(false);
+            setEditing(null);
+          }}
+          onSubmit={(payload) => mutation.mutate({ id: editing?.id, payload })}
+        />
+      )}
     </>
   );
 }
 
 function PropertyForm({
-  open,
   property,
   pricingPlans = [],
   busy,
   onClose,
   onSubmit,
 }: {
-  open: boolean;
   property: Property | null;
   pricingPlans?: PricingPlan[];
   busy: boolean;
@@ -303,24 +302,18 @@ function PropertyForm({
   onSubmit: (payload: PropertyPayload) => void;
 }) {
   const { t } = useTranslation();
-  const [form, setForm] = useState<PropertyPayload>(emptyForm);
-
-  useEffect(() => {
-    if (open) {
-      setForm(
-        property
-          ? {
-              name: property.name || "",
-              address: property.address || "",
-              description: property.description || "",
-              city: property.city || "",
-              country: property.country || "Vietnam",
-              pricing_plan_id: property.pricing_plan_id || "",
-            }
-          : emptyForm,
-      );
-    }
-  }, [open, property]);
+  const [form, setForm] = useState<PropertyPayload>(() =>
+    property
+      ? {
+          name: property.name || "",
+          address: property.address || "",
+          description: property.description || "",
+          city: property.city || "",
+          country: property.country || "Vietnam",
+          pricing_plan_id: property.pricing_plan_id || "",
+        }
+      : emptyForm,
+  );
 
   const set = (key: keyof PropertyPayload, value: string) =>
     setForm((v) => ({ ...v, [key]: value }));
@@ -343,7 +336,7 @@ function PropertyForm({
 
   return (
     <Modal
-      open={open}
+      open
       onClose={onClose}
       title={property ? t("properties.editTitle") : t("properties.createTitle")}
       description={t("properties.formDesc")}

@@ -41,7 +41,7 @@ const getDefaultBookingForm = () => {
   start.setHours(start.getHours() + 1, 0, 0, 0);
   return {
     property_id: "",
-    room_id: "",
+    room_id: null as string | null,
     start_at: toDateTimeInput(start),
     end_at: "",
     guest_count: 1,
@@ -87,7 +87,7 @@ export function BookingsPage() {
     booking: Booking;
     amount: number;
   } | null>(null);
-  const [bookingForm, setBookingForm] = useState(getDefaultBookingForm);
+  const [bookingDraft, setBookingForm] = useState(getDefaultBookingForm);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -239,44 +239,16 @@ export function BookingsPage() {
     staleTime: 60_000,
   });
 
-  const availableRooms = useMemo(() => {
-    if (!bookingForm.property_id) return [];
-    return (allRooms.data?.data || []).filter(
-      (room) => room.property_id === bookingForm.property_id,
-    );
-  }, [allRooms.data?.data, bookingForm.property_id]);
-
-  useEffect(() => {
-    if (!createOpen) return;
-    if (!bookingForm.property_id && properties.data?.data?.length) {
-      const firstProp =
-        properties.data.data.find((p) => p.status === "ACTIVE") ||
-        properties.data.data[0];
-      if (firstProp) {
-        const firstRoom = (allRooms.data?.data || []).find(
-          (r) => r.property_id === firstProp.id,
-        );
-        setBookingForm((prev) => ({
-          ...prev,
-          property_id: firstProp.id,
-          room_id: firstRoom ? firstRoom.id : prev.room_id,
-        }));
-      }
-    }
-  }, [createOpen, properties.data, allRooms.data, bookingForm.property_id]);
-
-  useEffect(() => {
-    if (!bookingForm.property_id || !availableRooms.length) return;
-    setBookingForm((current) => {
-      if (
-        !current.room_id ||
-        !availableRooms.some((r) => r.id === current.room_id)
-      ) {
-        return { ...current, room_id: availableRooms[0].id };
-      }
-      return current;
-    });
-  }, [bookingForm.property_id, availableRooms]);
+  const activeProperties = properties.data?.data.filter((p) => p.status === "ACTIVE");
+  const propertyId = bookingDraft.property_id || activeProperties?.[0]?.id || "";
+  const availableRooms =
+    allRooms.data?.data.filter((room) => room.property_id === propertyId) || [];
+  const selectedRoom = availableRooms.find((room) => room.id === bookingDraft.room_id);
+  const bookingForm = {
+    ...bookingDraft,
+    property_id: propertyId,
+    room_id: bookingDraft.room_id === "" ? "" : selectedRoom?.id ?? availableRooms[0]?.id ?? "",
+  };
 
   const selectedProperty = properties.data?.data.find(
     (property) => property.id === bookingForm.property_id,
@@ -671,7 +643,7 @@ export function BookingsPage() {
                           className="ghost icon-btn"
                           onClick={() => setReceiptBooking(b)}
                           title="Xuất biên lai"
-                          style={{ color: "var(--color-primary)" }}
+                          style={{ color: "var(--color-primary-text)" }}
                         >
                           <FileText size={15} />
                         </button>
@@ -732,25 +704,19 @@ export function BookingsPage() {
               <select
                 value={bookingForm.property_id}
                 onChange={(event) => {
-                  const nextPropId = event.target.value;
-                  const nextRooms = (allRooms.data?.data || []).filter(
-                    (room) => room.property_id === nextPropId,
-                  );
                   setBookingForm({
                     ...bookingForm,
-                    property_id: nextPropId,
-                    room_id: nextRooms[0]?.id || "",
+                    property_id: event.target.value,
+                    room_id: null,
                   });
                 }}
               >
                 <option value="">{t("form.selectProperty")}</option>
-                {(properties.data?.data || [])
-                  .filter((property) => property.status === "ACTIVE")
-                  .map((property) => (
-                    <option key={property.id} value={property.id}>
-                      {property.name}
-                    </option>
-                  ))}
+                {activeProperties?.map((property) => (
+                  <option key={property.id} value={property.id}>
+                    {property.name}
+                  </option>
+                ))}
               </select>
             </label>
             <label>

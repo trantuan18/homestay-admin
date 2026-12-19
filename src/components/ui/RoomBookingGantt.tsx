@@ -14,13 +14,31 @@ const localDate = (date: Date) => {
   return `${year}-${month}-${day}`;
 };
 
-function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
+type BookingTimelineItem = DataItem & {
+  guestText: string;
+  statusBadge: string;
+};
+
+function renderBookingItem(item: BookingTimelineItem): HTMLElement {
+  const pill = document.createElement("div");
+  pill.className = "gantt-item-pill";
+  const code = document.createElement("span");
+  code.className = "gantt-item-code";
+  code.textContent = item.content;
+  pill.append(code);
+
+  if (item.guestText) {
+    const guest = document.createElement("span");
+    guest.className = "gantt-item-guest";
+    guest.textContent = `· ${item.guestText}`;
+    pill.append(guest);
+  }
+
+  const status = document.createElement("span");
+  status.className = "gantt-item-tag";
+  status.textContent = item.statusBadge;
+  pill.append(status);
+  return pill;
 }
 
 type Props = {
@@ -44,9 +62,18 @@ export function RoomBookingGantt({
   const timelineElement = useRef<HTMLDivElement>(null);
   const timeline = useRef<Timeline | null>(null);
   const bookingsRef = useRef(bookings);
-  bookingsRef.current = bookings;
   const onSelectBookingRef = useRef(onSelectBooking);
-  onSelectBookingRef.current = onSelectBooking;
+  const [now, setNow] = useState(Date.now);
+
+  useEffect(() => {
+    bookingsRef.current = bookings;
+    onSelectBookingRef.current = onSelectBooking;
+  }, [bookings, onSelectBooking]);
+
+  useEffect(() => {
+    const clock = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(clock);
+  }, []);
 
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [lockToSearchRange, setLockToSearchRange] = useState(true);
@@ -73,8 +100,7 @@ export function RoomBookingGantt({
     [rooms],
   );
 
-  const items = useMemo<DataItem[]>(() => {
-    const now = Date.now();
+  const items = useMemo<BookingTimelineItem[]>(() => {
     return bookings
       .filter((booking) => rooms.some((room) => room.id === booking.room_id))
       .filter(
@@ -104,28 +130,18 @@ export function RoomBookingGantt({
           colorClass = "room-gantt-green";
           statusBadge = "Đã thanh toán";
           fullStatus = "Đã thanh toán";
-        } else {
-          colorClass = "room-gantt-gray";
-          statusBadge = "Chưa thanh toán";
-          fullStatus = "Chưa thanh toán";
         }
 
         const guestText = booking.guest_name?.startsWith("TEST DATA")
           ? "DEMO"
           : (booking.guest_name || "");
 
-        const contentHtml = `
-          <div class="gantt-item-pill">
-            <span class="gantt-item-code">${escapeHtml(booking.booking_code)}</span>
-            ${guestText ? `<span class="gantt-item-guest">· ${escapeHtml(guestText)}</span>` : ""}
-            <span class="gantt-item-tag">${escapeHtml(statusBadge)}</span>
-          </div>
-        `.trim();
-
         return {
           id: booking.id,
           group: booking.room_id,
-          content: contentHtml,
+          content: booking.booking_code,
+          guestText,
+          statusBadge,
           start,
           end,
           className: `room-gantt-item ${colorClass}`,
@@ -136,7 +152,7 @@ export function RoomBookingGantt({
         (item) =>
           new Date(item.start).getTime() < new Date(item.end!).getTime(),
       );
-  }, [bookings, rooms]);
+  }, [bookings, rooms, now]);
 
   // Interaction handlers
   const handlePan = useCallback(
@@ -266,6 +282,7 @@ export function RoomBookingGantt({
       height: initialHeight,
       margin: { item: { horizontal: 2, vertical: 8 }, axis: 6 },
       tooltip: { followMouse: true, overflowMethod: "cap" },
+      template: renderBookingItem,
       format: {
         minorLabels: formatMinorLabel,
         majorLabels: formatMajorLabel,

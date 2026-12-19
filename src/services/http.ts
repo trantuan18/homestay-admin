@@ -1,4 +1,5 @@
 import axios from "axios";
+import { clearSession } from "./session";
 const baseURL =
   typeof import.meta !== "undefined" && import.meta.env?.DEV
     ? ""
@@ -39,10 +40,7 @@ const rejectQueue = (err: unknown) => {
 };
 
 const redirectToLogin = () => {
-  if (typeof localStorage !== "undefined") {
-    localStorage.removeItem("access_token");
-    localStorage.removeItem("refresh_token");
-  }
+  clearSession();
   if (typeof window !== "undefined" && window.location.pathname !== "/login") {
     window.location.assign("/login");
   }
