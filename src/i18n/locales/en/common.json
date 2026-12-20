@@ -104,6 +104,21 @@
     "unknownRoom": "Unknown room",
     "noCleaning": "No rooms match the filters for this day."
   },
+  "voucher": {
+    "title": "Voucher",
+    "none": "No voucher",
+    "percent": "Percentage discount",
+    "fixed": "Fixed amount discount",
+    "percentValue": "Discount (%)",
+    "fixedValue": "Discount amount (₫)",
+    "percentLabel": "{{value}}% voucher",
+    "fixedLabel": "{{value}} voucher",
+    "invalid": "Enter a percentage from 0.01 to 100 or a valid discount amount greater than zero.",
+    "unconfirmed": "The voucher could not be confirmed. Wait for the quote or check the voucher details.",
+    "otherDiscount": "Discount",
+    "payable": "Total after discounts",
+    "covered": "The voucher covers the full total. No payment is due."
+  },
   "auth": {
     "welcome": "Welcome back",
     "title": "Sign in to your workspace",

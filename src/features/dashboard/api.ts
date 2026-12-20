@@ -97,17 +97,20 @@ export const bookingsApi = {
     guest_phone?: string;
     guest_email?: string;
     notes?: string;
-  }) => (await http.post("/api/admin/bookings", payload)).data,
+    voucher?: import("../../types/api").BookingVoucher;
+  }) => (await http.post(payload.voucher ? "/api/admin/bookings/with-voucher" : "/api/admin/bookings", payload)).data,
   calculatePrice: async (params: {
     room_id: string;
     start_at: string;
     end_at: string;
     guest_count?: number;
+    voucher_type?: import("../../types/api").VoucherType;
+    voucher_value?: number;
   }) =>
     (
       await http.get<{
         success: boolean;
-        data: {
+        data: import("../../types/api").VoucherDiscount & {
           room_id: string;
           duration_minutes: number;
           hourly_price: number;

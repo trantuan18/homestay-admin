@@ -15,6 +15,7 @@ import { RoomBookingGantt } from "../../components/ui/RoomBookingGantt";
 import { BookingReceiptModal } from "../bookings/BookingReceiptModal";
 import { matchesBookingSearch } from "../bookings/booking-search";
 import { canChangeCleaningStatus } from "../bookings/cleaning-status";
+import { discountLines, isCoveredByVoucher, voucherLabel } from "../bookings/voucher-display";
 import type { Booking } from "../../types/api";
 
 const money = (n: number) =>
@@ -603,6 +604,7 @@ export function DashboardPage({ calendarOnly = false }: { calendarOnly?: boolean
                       </td>
                       <td>
                         <b>{money(b.total)}</b>
+                        {b.voucher_type && <small className="subline">{voucherLabel(b, t)} · −{money(Number(b.voucher_amount))}</small>}
                       </td>
                     </tr>
                   ))}
@@ -723,7 +725,7 @@ export function DashboardPage({ calendarOnly = false }: { calendarOnly?: boolean
                   <select
                     aria-label="Đổi trạng thái thanh toán"
                     value={detailBooking.payment_status}
-                    disabled={updatePaymentStatus.isPending}
+                    disabled={updatePaymentStatus.isPending || isCoveredByVoucher(detailBooking)}
                     className="status-inline-select"
                     onChange={(event) => {
                       const next = event.target.value as
@@ -736,7 +738,7 @@ export function DashboardPage({ calendarOnly = false }: { calendarOnly?: boolean
                       if (next === "PARTIAL") {
                         setPartialPayTarget({
                           booking: detailBooking,
-                          amount: Math.max(1000, Math.round(detailBooking.total / 2)),
+                          amount: Math.max(1, Math.round(detailBooking.total / 2)),
                         });
                         return;
                       }
@@ -900,12 +902,12 @@ export function DashboardPage({ calendarOnly = false }: { calendarOnly?: boolean
                 </div>
               ) : null}
 
-              {Number(detailBooking.discount) > 0 && (
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.85rem", marginBottom: "4px", color: "var(--color-success)" }}>
-                  <span>• Giảm giá:</span>
-                  <span>-{money(detailBooking.discount)}</span>
+              {discountLines(detailBooking, t).map(({ label, amount }) => (
+                <div key={label} style={{ display: "flex", justifyContent: "space-between", fontSize: "0.85rem", marginBottom: "4px", color: "var(--color-success)" }}>
+                  <span>• {label}:</span>
+                  <span>−{money(amount)}</span>
                 </div>
-              )}
+              ))}
 
               {Number(detailBooking.tax) > 0 && (
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.85rem", marginBottom: "4px" }}>

@@ -9,6 +9,8 @@ import "react-datepicker/dist/react-datepicker.css";
 import { BookingReceiptModal } from "./BookingReceiptModal";
 import { matchesBookingSearch } from "./booking-search";
 import { canChangeCleaningStatus } from "./cleaning-status";
+import { discountLines, isCoveredByVoucher, voucherLabel } from "./voucher-display";
+import { formatVND } from "../../utils/format";
 import {
   bookingsApi,
   paymentsApi,
@@ -21,7 +23,7 @@ import { ErrorState } from "../../components/ui/ErrorState";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import { Modal } from "../../components/ui/Modal";
 import { MoneyInput } from "../../components/ui/MoneyInput";
-import type { Booking } from "../../types/api";
+import type { Booking, VoucherType } from "../../types/api";
 
 const formatDateOnly = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -52,6 +54,8 @@ const getDefaultBookingForm = () => {
     guest_phone: "",
     guest_email: "",
     notes: "",
+    voucher_type: "" as VoucherType | "",
+    voucher_value: "",
   };
 };
 
@@ -270,6 +274,15 @@ export function BookingsPage() {
   );
   const startDate = parseDateTimeInput(bookingForm.start_at);
   const endDate = parseDateTimeInput(bookingForm.end_at);
+  const voucherValue = Number(bookingForm.voucher_value);
+  const voucherValid = !bookingForm.voucher_type || (voucherValue > 0 && (
+    bookingForm.voucher_type === "PERCENT"
+      ? voucherValue <= 100 && /^\d+(?:\.\d{1,2})?$/.test(bookingForm.voucher_value)
+      : Number.isSafeInteger(voucherValue) && voucherValue <= 9_999_999_999
+  ));
+  const voucher = bookingForm.voucher_type && voucherValid
+    ? { type: bookingForm.voucher_type, value: voucherValue }
+    : undefined;
 
   const canCalculatePrice =
     Boolean(bookingForm.room_id) &&
@@ -287,6 +300,8 @@ export function BookingsPage() {
       bookingForm.start_at,
       bookingForm.end_at,
       bookingForm.guest_count,
+      voucher?.type,
+      voucher?.value,
     ],
     queryFn: () =>
       bookingsApi.calculatePrice({
@@ -294,10 +309,17 @@ export function BookingsPage() {
         start_at: new Date(bookingForm.start_at).toISOString(),
         end_at: new Date(bookingForm.end_at).toISOString(),
         guest_count: bookingForm.guest_count,
+        voucher_type: voucher?.type,
+        voucher_value: voucher?.value,
       }),
-    enabled: createOpen && canCalculatePrice,
+    enabled: createOpen && canCalculatePrice && voucherValid,
     staleTime: 10_000,
   });
+  const voucherConfirmed = !voucher || (
+    priceEstimate.data?.data?.voucher_type === voucher.type &&
+    Number(priceEstimate.data.data.voucher_value) === voucher.value &&
+    priceEstimate.data.data.voucher_amount != null
+  );
 
   const createBooking = useMutation({
     mutationFn: () => {
@@ -310,10 +332,12 @@ export function BookingsPage() {
         guest_phone: bookingForm.guest_phone || undefined,
         guest_email: bookingForm.guest_email || undefined,
         notes: bookingForm.notes || undefined,
+        voucher,
       });
     },
     onSuccess: (response) => {
       qc.invalidateQueries({ queryKey: ["admin-bookings"] });
+      qc.invalidateQueries({ queryKey: ["admin-payments-bookings"] });
       qc.invalidateQueries({ queryKey: ["admin-booking-chart"] });
       qc.invalidateQueries({ queryKey: ["admin-dashboard"] });
       setCreateOpen(false);
@@ -394,6 +418,10 @@ export function BookingsPage() {
       return;
     }
 
+    if (!voucherValid || !voucherConfirmed) {
+      toast.error(t(voucherValid ? "voucher.unconfirmed" : "voucher.invalid"));
+      return;
+    }
     createBooking.mutate();
   };
   if (q.isLoading) return <Loading />;
@@ -605,7 +633,7 @@ export function BookingsPage() {
                         <select
                           aria-label="Đổi trạng thái thanh toán"
                           value={b.payment_status}
-                          disabled={updatePaymentStatus.isPending}
+                          disabled={updatePaymentStatus.isPending || isCoveredByVoucher(b)}
                           className="status-inline-select"
                           onChange={(event) => {
                             const next = event.target.value as
@@ -618,7 +646,7 @@ export function BookingsPage() {
                             if (next === "PARTIAL") {
                               setPartialPayTarget({
                                 booking: b,
-                                amount: Math.max(1000, Math.round(b.total / 2)),
+                                amount: Math.max(1, Math.round(b.total / 2)),
                               });
                               return;
                             }
@@ -644,7 +672,10 @@ export function BookingsPage() {
                         </select>
                       </div>
                     </td>
-                    <td>{new Intl.NumberFormat("vi-VN").format(b.total)} ₫</td>
+                    <td>
+                      {formatVND(b.total)}
+                      {b.voucher_type && <small className="subline">{voucherLabel(b, t)} · −{formatVND(Number(b.voucher_amount))}</small>}
+                    </td>
                     <td>
                       <div style={{ display: "flex", gap: "6px" }}>
                         <button
@@ -863,8 +894,38 @@ export function BookingsPage() {
                 }
               />
             </label>
+            <label>
+              <span>{t("voucher.title")}</span>
+              <select aria-label={t("voucher.title")} value={bookingForm.voucher_type} onChange={(event) =>
+                setBookingForm({ ...bookingForm, voucher_type: event.target.value as VoucherType | "", voucher_value: "" })
+              }>
+                <option value="">{t("voucher.none")}</option>
+                <option value="PERCENT">{t("voucher.percent")}</option>
+                <option value="FIXED">{t("voucher.fixed")}</option>
+              </select>
+            </label>
+            {bookingForm.voucher_type && (
+              <label>
+                <span>{t(bookingForm.voucher_type === "PERCENT" ? "voucher.percentValue" : "voucher.fixedValue")}</span>
+                {bookingForm.voucher_type === "PERCENT" ? (
+                  <input
+                    type="number" min="0.01" max="100" step="0.01" inputMode="decimal"
+                    aria-label={t("voucher.percentValue")}
+                    value={bookingForm.voucher_value} aria-invalid={!voucherValid}
+                    onChange={(event) => setBookingForm({ ...bookingForm, voucher_value: event.target.value })}
+                  />
+                ) : (
+                  <MoneyInput allowEmpty value={bookingForm.voucher_value} aria-invalid={!voucherValid}
+                    aria-label={t("voucher.fixedValue")}
+                    onChange={(amount) => setBookingForm({ ...bookingForm, voucher_value: amount ? String(amount) : "" })}
+                  />
+                )}
+              </label>
+            )}
             <div className="span-2 price-estimate-card">
-              {!canCalculatePrice ? (
+              {!voucherValid ? (
+                <div className="price-estimate-error">{t("voucher.invalid")}</div>
+              ) : !canCalculatePrice ? (
                 <div className="price-estimate-placeholder">
                   <span>💡 Vui lòng chọn thời gian bắt đầu, kết thúc và số lượng khách để xem số tiền tạm tính</span>
                 </div>
@@ -876,6 +937,8 @@ export function BookingsPage() {
                 <div className="price-estimate-error">
                   <span>Không thể tính giá tạm tính ({apiError(priceEstimate.error)})</span>
                 </div>
+              ) : !voucherConfirmed ? (
+                <div className="price-estimate-error">{t("voucher.unconfirmed")}</div>
               ) : priceEstimate.data?.data ? (
                 (() => {
                   const p = priceEstimate.data.data;
@@ -939,14 +1002,14 @@ export function BookingsPage() {
                           </div>
                         )}
 
-                        {Number(p.discount) > 0 && (
-                          <div className="price-breakdown-item">
-                            <span className="price-item-label">• Giảm giá:</span>
+                        {discountLines(p, t).map(({ label, amount }) => (
+                          <div className="price-breakdown-item" key={label}>
+                            <span className="price-item-label">• {label}:</span>
                             <span className="price-item-value" style={{ color: "var(--color-success)" }}>
-                              -{new Intl.NumberFormat("vi-VN").format(p.discount)} ₫
+                              −{formatVND(amount)}
                             </span>
                           </div>
-                        )}
+                        ))}
 
                         {Number(p.tax) > 0 && (
                           <div className="price-breakdown-item">
@@ -1075,7 +1138,7 @@ export function BookingsPage() {
                   <select
                     aria-label="Đổi trạng thái thanh toán"
                     value={detailBooking.payment_status}
-                    disabled={updatePaymentStatus.isPending}
+                    disabled={updatePaymentStatus.isPending || isCoveredByVoucher(detailBooking)}
                     className="status-inline-select"
                     onChange={(event) => {
                       const next = event.target.value as
@@ -1088,7 +1151,7 @@ export function BookingsPage() {
                       if (next === "PARTIAL") {
                         setPartialPayTarget({
                           booking: detailBooking,
-                          amount: Math.max(1000, Math.round(detailBooking.total / 2)),
+                          amount: Math.max(1, Math.round(detailBooking.total / 2)),
                         });
                         return;
                       }
@@ -1271,12 +1334,12 @@ export function BookingsPage() {
                 </div>
               ) : null}
 
-              {Number(detailBooking.discount) > 0 && (
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.9rem", marginBottom: "4px", color: "var(--color-success)" }}>
-                  <span>• Giảm giá:</span>
-                  <span>-{new Intl.NumberFormat("vi-VN").format(detailBooking.discount)} ₫</span>
+              {discountLines(detailBooking, t).map(({ label, amount }) => (
+                <div key={label} style={{ display: "flex", justifyContent: "space-between", fontSize: "0.9rem", marginBottom: "4px", color: "var(--color-success)" }}>
+                  <span>• {label}:</span>
+                  <span>−{formatVND(amount)}</span>
                 </div>
-              )}
+              ))}
 
               {Number(detailBooking.tax) > 0 && (
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.9rem", marginBottom: "4px" }}>

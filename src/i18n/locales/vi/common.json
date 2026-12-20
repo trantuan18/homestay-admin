@@ -102,6 +102,21 @@
     "unknownRoom": "Phòng chưa xác định",
     "noCleaning": "Không có phòng phù hợp với bộ lọc ngày này."
   },
+  "voucher": {
+    "title": "Voucher",
+    "none": "Không áp dụng voucher",
+    "percent": "Giảm theo phần trăm",
+    "fixed": "Giảm theo số tiền",
+    "percentValue": "Mức giảm (%)",
+    "fixedValue": "Số tiền giảm (₫)",
+    "percentLabel": "Voucher {{value}}%",
+    "fixedLabel": "Voucher {{value}}",
+    "invalid": "Nhập phần trăm từ 0,01 đến 100 hoặc số tiền giảm hợp lệ lớn hơn 0.",
+    "unconfirmed": "Chưa xác nhận được voucher. Vui lòng đợi báo giá hoặc kiểm tra lại thông tin.",
+    "otherDiscount": "Giảm giá",
+    "payable": "Tổng phải trả sau giảm",
+    "covered": "Voucher đã giảm toàn bộ số tiền. Đơn này không cần thu thêm."
+  },
   "auth": {
     "welcome": "Chào mừng trở lại",
     "title": "Đăng nhập workspace",

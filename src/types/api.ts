@@ -188,7 +188,20 @@ export interface Room {
   room_images?: RoomImage[];
 }
 
-export interface Booking {
+export type VoucherType = "PERCENT" | "FIXED";
+
+export interface BookingVoucher {
+  type: VoucherType;
+  value: number;
+}
+
+export interface VoucherDiscount {
+  voucher_type?: VoucherType | null;
+  voucher_value?: number | null;
+  voucher_amount?: number | null;
+}
+
+export interface Booking extends VoucherDiscount {
   id: string;
   booking_code: string;
   user_id: string;

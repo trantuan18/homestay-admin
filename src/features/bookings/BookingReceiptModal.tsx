@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Printer, X, CheckCircle2, Clock, QrCode, Copy, Check, ShieldCheck, Building2 } from "lucide-react";
 import type { Booking } from "../../types/api";
 import { formatVND } from "../../utils/format";
+import { useTranslation } from "react-i18next";
+import { discountLines, isCoveredByVoucher } from "./voucher-display";
 
 interface Props {
   booking: Booking | null;
@@ -9,6 +11,7 @@ interface Props {
 }
 
 export function BookingReceiptModal({ booking, onClose }: Props) {
+  const { t } = useTranslation();
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
   useEffect(() => {
@@ -242,7 +245,7 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
           </div>
 
           {/* 2. HERO SECTION: QR CODE PAYMENT CENTER */}
-          <div
+          {isCoveredByVoucher(booking) ? <p>{t("voucher.covered")}</p> : <div
             style={{
               background: "var(--color-surface-2)",
               border: "1.5px solid var(--color-border)",
@@ -480,6 +483,8 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
             </div>
           </div>
 
+          }
+
           {/* 3. Customer & Stay Details Information Cards */}
           <div
             className="receipt-info-grid"
@@ -606,15 +611,14 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
                   </tr>
                 )}
 
-                {Number(booking.discount) > 0 && (
-                  <tr style={{ borderBottom: "1px solid var(--color-border)" }}>
-                    <td style={{ padding: "10px 14px" }}><b>Khuyến mãi / Giảm trừ ưu đãi</b></td>
-                    <td style={{ padding: "10px 14px", color: "var(--color-success)" }}>Ưu đãi áp dụng</td>
+                {discountLines(booking, t).map(({ label, amount }) => (
+                  <tr key={label} style={{ borderBottom: "1px solid var(--color-border)" }}>
+                    <td colSpan={2} style={{ padding: "10px 14px" }}><b>{label}</b></td>
                     <td style={{ padding: "10px 14px", textAlign: "right", fontWeight: 700, color: "var(--color-success)" }}>
-                      -{formatVND(booking.discount)}
+                      −{formatVND(amount)}
                     </td>
                   </tr>
-                )}
+                ))}
 
                 {Number(booking.tax) > 0 && (
                   <tr style={{ borderBottom: "1px solid var(--color-border)" }}>

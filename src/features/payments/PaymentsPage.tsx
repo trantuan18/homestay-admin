@@ -11,6 +11,8 @@ import { ErrorState } from "../../components/ui/ErrorState";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import { Modal } from "../../components/ui/Modal";
 import { MoneyInput } from "../../components/ui/MoneyInput";
+import { discountLines, isCoveredByVoucher, voucherLabel } from "../bookings/voucher-display";
+import { formatVND } from "../../utils/format";
 
 export function PaymentsPage() {
   const { t } = useTranslation();
@@ -61,6 +63,7 @@ export function PaymentsPage() {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (isCoveredByVoucher(selected)) return;
     if (
       (paymentStatus === "PAID" || paymentStatus === "PARTIAL") &&
       (!Number(amount) || Number(amount) <= 0)
@@ -162,7 +165,10 @@ export function PaymentsPage() {
                       )}
                     </td>
                     <td>
-                      {new Intl.NumberFormat("vi-VN").format(booking.total)} ₫
+                      {formatVND(booking.total)}
+                      {booking.voucher_type && <small className="subline">
+                        {voucherLabel(booking, t)} · −{formatVND(Number(booking.voucher_amount))}
+                      </small>}
                     </td>
                     <td>
                       <StatusBadge status={booking.payment_status} />
@@ -209,17 +215,29 @@ export function PaymentsPage() {
             <button type="button" className="ghost" onClick={() => setSelected(null)}>
               {t("common.cancel")}
             </button>
-            <button
+            {!isCoveredByVoucher(selected) && <button
               type="submit"
               className="primary"
               form="payment-form"
               disabled={record.isPending}
             >
               {record.isPending ? t("common.loading") : t("common.save")}
-            </button>
+            </button>}
           </>
         }
       >
+        {selected?.voucher_type && (
+          <div className="price-breakdown-list">
+            {discountLines(selected, t).map(({ label, amount: reduction }) => (
+              <div className="price-breakdown-item" key={label}>
+                <span>{label}</span><span>−{formatVND(reduction)}</span>
+              </div>
+            ))}
+            <div className="price-breakdown-item">
+              <strong>{t("voucher.payable")}</strong><strong>{formatVND(selected.total)}</strong>
+            </div>
+          </div>
+        )}
         {history.isLoading ? (
           <Loading />
         ) : history.isError ? (
@@ -276,7 +294,7 @@ export function PaymentsPage() {
             <p style={{ margin: "0 0 0.5rem" }}>
               <b>Cập nhật / Ghi nhận thanh toán</b>
             </p>
-            <form id="payment-form" className="form-grid" onSubmit={submit}>
+            {isCoveredByVoucher(selected) ? <p>{t("voucher.covered")}</p> : <form id="payment-form" className="form-grid" onSubmit={submit}>
               <label>
                 <span>{t("common.status")}</span>
                 <select
@@ -322,7 +340,7 @@ export function PaymentsPage() {
                   onChange={(event) => setTransactionId(event.target.value)}
                 />
               </label>
-            </form>
+            </form>}
           </>
         )}
       </Modal>
