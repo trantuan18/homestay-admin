@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
@@ -12,6 +13,8 @@ import { Modal } from "../../components/ui/Modal";
 import { MoneyInput } from "../../components/ui/MoneyInput";
 import { RoomBookingGantt } from "../../components/ui/RoomBookingGantt";
 import { BookingReceiptModal } from "../bookings/BookingReceiptModal";
+import { matchesBookingSearch } from "../bookings/booking-search";
+import { canChangeCleaningStatus } from "../bookings/cleaning-status";
 import type { Booking } from "../../types/api";
 
 const money = (n: number) =>
@@ -28,15 +31,16 @@ const localDate = (date: Date) => {
   return `${year}-${month}-${day}`;
 };
 
-export function DashboardPage() {
+export function DashboardPage({ calendarOnly = false }: { calendarOnly?: boolean }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
 
   const today = localDate(new Date());
   const defaultToDate = () => {
     const d = new Date();
-    d.setDate(d.getDate() + 7);
+    d.setDate(d.getDate() + 6);
     return localDate(d);
   };
 
@@ -44,7 +48,7 @@ export function DashboardPage() {
   const [dashboardTo, setDashboardTo] = useState(defaultToDate);
   const [propertyId, setPropertyId] = useState("");
   const [search, setSearch] = useState("");
-  const [selectedRoomIds, setSelectedRoomIds] = useState<string[]>([]);
+  const [hiddenRoomIds, setHiddenRoomIds] = useState<string[]>([]);
   const [detailBooking, setDetailBooking] = useState<Booking | null>(null);
   const [receiptBooking, setReceiptBooking] = useState<Booking | null>(null);
   const [partialPayTarget, setPartialPayTarget] = useState<{
@@ -57,17 +61,15 @@ export function DashboardPage() {
   const handlePreset = (preset: "today" | "next7days" | "thisMonth") => {
     const now = new Date();
     if (preset === "today") {
-      const t = localDate(now);
-      const tomorrow = new Date(now);
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      setDashboardFrom(t);
-      setDashboardTo(localDate(tomorrow));
+      const date = localDate(now);
+      setDashboardFrom(date);
+      setDashboardTo(date);
     } else if (preset === "next7days") {
       const t = localDate(now);
-      const plus7 = new Date(now);
-      plus7.setDate(plus7.getDate() + 7);
+      const lastDay = new Date(now);
+      lastDay.setDate(lastDay.getDate() + 6);
       setDashboardFrom(t);
-      setDashboardTo(localDate(plus7));
+      setDashboardTo(localDate(lastDay));
     } else if (preset === "thisMonth") {
       const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
       const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
@@ -79,12 +81,11 @@ export function DashboardPage() {
   const now = new Date();
   const isPresetToday =
     dashboardFrom === localDate(now) &&
-    dashboardTo ===
-      localDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
+    dashboardTo === localDate(now);
   const isPresetNext7Days =
     dashboardFrom === localDate(now) &&
     dashboardTo ===
-      localDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7));
+      localDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 6));
   const isPresetThisMonth =
     dashboardFrom === localDate(new Date(now.getFullYear(), now.getMonth(), 1)) &&
     dashboardTo ===
@@ -99,6 +100,7 @@ export function DashboardPage() {
         to: dashboardTo,
         property_id: propertyId || undefined,
       }),
+    enabled: !calendarOnly,
   });
 
   const properties = useQuery({
@@ -261,15 +263,18 @@ export function DashboardPage() {
       toast.error(`Lỗi cập nhật dọn phòng: ${apiError(error)}`),
   });
 
-  const visibleRooms = useMemo(
+  const availableRooms = useMemo(
     () =>
       (rooms.data?.data || []).filter(
         (room) =>
           room.status === "AVAILABLE" &&
-          (room.properties?.status ? room.properties.status === "ACTIVE" : true) &&
-          (selectedRoomIds.length === 0 || selectedRoomIds.includes(room.id)),
+          (!room.properties?.status || room.properties.status === "ACTIVE"),
       ),
-    [rooms.data?.data, selectedRoomIds],
+    [rooms.data?.data],
+  );
+  const visibleRooms = useMemo(
+    () => availableRooms.filter((room) => !hiddenRoomIds.includes(room.id)),
+    [availableRooms, hiddenRoomIds],
   );
 
   const visibleRoomIds = useMemo(
@@ -281,30 +286,17 @@ export function DashboardPage() {
   const filteredBookings = useMemo(
     () =>
       (bookings.data?.data || [])
-        .filter((b) => {
-          const matchRoom =
-            selectedRoomIds.length === 0 || visibleRoomIds.has(b.room_id);
-          if (!matchRoom) return false;
-          const term = search.trim().toLowerCase();
-          if (!term) return true;
-          return (
-            b.booking_code?.toLowerCase().includes(term) ||
-            b.guest_name?.toLowerCase().includes(term) ||
-            b.guest_phone?.toLowerCase().includes(term) ||
-            b.guest_email?.toLowerCase().includes(term) ||
-            b.rooms?.name?.toLowerCase().includes(term)
-          );
-        })
+        .filter((booking) => visibleRoomIds.has(booking.room_id) && matchesBookingSearch(booking, search))
         .sort((a, b) => (b.start_at || "").localeCompare(a.start_at || "")),
-    [bookings.data?.data, selectedRoomIds, visibleRoomIds, search],
+    [bookings.data?.data, visibleRoomIds, search],
   );
 
-  if (q.isLoading) return <Loading />;
-  if (q.isError)
+  if (!calendarOnly && q.isLoading) return <Loading />;
+  if (!calendarOnly && q.isError)
     return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
 
-  const d = q.data!;
-  const occupancy = d.rooms.total
+  const d = calendarOnly ? undefined : q.data;
+  const occupancy = d && d.rooms.total
     ? Math.round(((d.rooms.total - d.rooms.available) / d.rooms.total) * 100)
     : 0;
 
@@ -314,17 +306,17 @@ export function DashboardPage() {
     <>
       <div className="page-head">
         <div>
-          <p className="eyebrow">{t("dashboard.eyebrow")}</p>
+          {!calendarOnly && <p className="eyebrow">{t("dashboard.eyebrow")}</p>}
           <h1>
-            {t(`dashboard.greeting.${greeting}`, {
+            {calendarOnly ? t("nav.calendar") : t(`dashboard.greeting.${greeting}`, {
               name: localStorage.getItem("user_name") || "Admin",
             })}
           </h1>
-          <p className="muted">{t("dashboard.description")}</p>
+          <p className="muted">{t(calendarOnly ? "operations.calendarDescription" : "dashboard.description")}</p>
         </div>
         <button
           className="primary"
-          onClick={() => window.location.assign("/admin/bookings")}
+          onClick={() => navigate("/admin/bookings?create=1")}
         >
           + {t("dashboard.createBooking")}
         </button>
@@ -333,8 +325,9 @@ export function DashboardPage() {
       {/* MASTER DATE & SEARCH FILTER BAR */}
       <div className="dashboard-filter-bar">
         <div className="dashboard-filter-group" style={{ maxWidth: 170 }}>
-          <label>{t("bookings.fromDate", "Từ ngày")}</label>
+          <label htmlFor="schedule-from">{t("bookings.fromDate", "Từ ngày")}</label>
           <input
+            id="schedule-from"
             type="date"
             value={dashboardFrom}
             max={dashboardTo || undefined}
@@ -342,8 +335,9 @@ export function DashboardPage() {
           />
         </div>
         <div className="dashboard-filter-group" style={{ maxWidth: 170 }}>
-          <label>{t("bookings.toDate", "Đến ngày")}</label>
+          <label htmlFor="schedule-to">{t("bookings.toDate", "Đến ngày")}</label>
           <input
+            id="schedule-to"
             type="date"
             value={dashboardTo}
             min={dashboardFrom || undefined}
@@ -351,12 +345,13 @@ export function DashboardPage() {
           />
         </div>
         <div className="dashboard-filter-group" style={{ maxWidth: 220 }}>
-          <label>{t("bookingChart.propertyFilter", "Cơ sở lưu trú")}</label>
+          <label htmlFor="schedule-property">{t("bookingChart.propertyFilter", "Cơ sở lưu trú")}</label>
           <select
+            id="schedule-property"
             value={propertyId}
             onChange={(event) => {
               setPropertyId(event.target.value);
-              setSelectedRoomIds([]);
+              setHiddenRoomIds([]);
             }}
           >
             <option value="">{t("common.allProperties", "Tất cả cơ sở hoạt động")}</option>
@@ -370,10 +365,11 @@ export function DashboardPage() {
           </select>
         </div>
         <div className="dashboard-filter-group" style={{ minWidth: 200, flex: 2 }}>
-          <label>Tìm kiếm đặt phòng</label>
+          <label htmlFor="schedule-search">{t("common.search")}</label>
           <input
+            id="schedule-search"
             type="search"
-            placeholder="Tìm theo mã đơn, tên khách, SĐT..."
+            placeholder={t("operations.bookingSearch")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -404,7 +400,7 @@ export function DashboardPage() {
       </div>
 
       {/* STATS OVERVIEW */}
-      <div className="stats" role="region" aria-label={t("dashboard.stats")}>
+      {d && <div className="stats" role="region" aria-label={t("dashboard.stats")}>
         <Stat
           label={t("dashboard.revenue")}
           value={money(d.revenue.paid_revenue)}
@@ -429,7 +425,7 @@ export function DashboardPage() {
           delta=""
           sub={t("dashboard.online")}
         />
-      </div>
+      </div>}
 
       {/* GANTT TIMELINE CHART */}
       <div className="panel chart-panel">
@@ -444,36 +440,23 @@ export function DashboardPage() {
             <details className="gantt-room-picker" style={{ minWidth: 180 }}>
               <summary>
                 {t("bookingChart.roomFilter", "Chọn phòng")} ·{" "}
-                {selectedRoomIds.length || visibleRooms.length}
+                {visibleRooms.length} / {availableRooms.length}
               </summary>
               {rooms.isLoading ? (
                 <p className="muted">{t("common.loading")}</p>
               ) : (
                 <div className="gantt-room-options">
-                  {visibleRooms.map((room) => (
+                  {availableRooms.map((room) => (
                     <label key={room.id}>
                       <input
                         type="checkbox"
-                        checked={
-                          selectedRoomIds.length === 0 ||
-                          selectedRoomIds.includes(room.id)
-                        }
-                        onChange={(event) =>
-                          setSelectedRoomIds((selected) => {
-                            const current =
-                              selected.length === 0
-                                ? (rooms.data?.data || []).map(
-                                    (entry) => entry.id,
-                                  )
-                                : selected;
-                            const next = event.target.checked
-                              ? [...current, room.id]
-                              : current.filter((id) => id !== room.id);
-                            return next.length === (rooms.data?.data.length || 0)
-                              ? []
-                              : next;
-                          })
-                        }
+                        checked={!hiddenRoomIds.includes(room.id)}
+                        onChange={(event) => {
+                          const showRoom = event.target.checked;
+                          setHiddenRoomIds((hidden) => showRoom
+                            ? hidden.filter((id) => id !== room.id)
+                            : [...hidden, room.id]);
+                        }}
                       />
                       <span>{room.name}</span>
                     </label>
@@ -484,13 +467,15 @@ export function DashboardPage() {
             <span className="chart-note">
               {bookings.isError
                 ? t("bookingChart.unavailable")
-                : `${bookings.data?.data?.length || 0} đơn đặt`}
+                : t("operations.bookingCount", { count: filteredBookings.length })}
             </span>
           </div>
         </div>
 
-        {bookings.isLoading ? (
+        {bookings.isLoading || rooms.isLoading ? (
           <Loading />
+        ) : rooms.isError ? (
+          <ErrorState error={rooms.error} onRetry={() => rooms.refetch()} />
         ) : bookings.isError ? (
           <ErrorState
             error={bookings.error}
@@ -498,7 +483,7 @@ export function DashboardPage() {
           />
         ) : (
           <RoomBookingGantt
-            bookings={bookings.data?.data || []}
+            bookings={filteredBookings}
             rooms={visibleRooms}
             startDate={dashboardFrom}
             endDate={dashboardTo}
@@ -508,8 +493,8 @@ export function DashboardPage() {
       </div>
 
       {/* BOTTOM GRID: OCCUPANCY & BOOKINGS TABLE */}
-      <div className="grid2">
-        <div className="panel">
+      <div className={calendarOnly ? "calendar-bookings" : "grid2"}>
+        {!calendarOnly && <div className="panel">
           <div className="panel-head">
             <div>
               <h3>{t("dashboard.roomOccupancy")}</h3>
@@ -532,7 +517,7 @@ export function DashboardPage() {
               {t("dashboard.available")} <b>{100 - occupancy}%</b>
             </span>
           </div>
-        </div>
+        </div>}
 
         <div className="panel">
           <div className="panel-head">
@@ -801,21 +786,23 @@ export function DashboardPage() {
                       <AlertCircle size={13} /> Chưa dọn
                     </span>
                   )}
-                  <select
-                    aria-label="Cập nhật trạng thái dọn phòng"
-                    value={detailBooking.cleaning_status || "UNCLEANED"}
-                    disabled={updateCleaningStatus.isPending}
-                    className="status-inline-select"
-                    onChange={(event) =>
-                      updateCleaningStatus.mutate({
-                        id: detailBooking.id,
-                        cleaning_status: event.target.value as "UNCLEANED" | "CLEANED",
-                      })
-                    }
-                  >
-                    <option value="UNCLEANED">Chưa dọn</option>
-                    <option value="CLEANED">Đã dọn</option>
-                  </select>
+                  {canChangeCleaningStatus(detailBooking.status) && (
+                    <select
+                      aria-label="Cập nhật trạng thái dọn phòng"
+                      value={detailBooking.cleaning_status || "UNCLEANED"}
+                      disabled={updateCleaningStatus.isPending}
+                      className="status-inline-select"
+                      onChange={(event) =>
+                        updateCleaningStatus.mutate({
+                          id: detailBooking.id,
+                          cleaning_status: event.target.value as "UNCLEANED" | "CLEANED",
+                        })
+                      }
+                    >
+                      <option value="UNCLEANED">Chưa dọn</option>
+                      <option value="CLEANED">Đã dọn</option>
+                    </select>
+                  )}
                 </div>
               </div>
             </div>

@@ -3,6 +3,8 @@
   "adminConsole": "ADMIN CONSOLE",
   "nav": {
     "dashboard": "Dashboard",
+    "calendar": "Booking calendar",
+    "cleaning": "Housekeeping",
     "properties": "Properties",
     "rooms": "Rooms",
     "pricingPlans": "Pricing Plans",
@@ -48,6 +50,59 @@
     "allProperties": "All properties",
     "minutes": "min",
     "hourShort": "hr"
+  },
+  "auditLogs": {
+    "desc": "Review actions performed by administrators and the system.",
+    "keyword": "Keyword",
+    "actor": "Performed by",
+    "actorPlaceholder": "Name or user ID",
+    "action": "Action",
+    "entity": "Entity",
+    "time": "Time",
+    "system": "System",
+    "unknownActor": "Unknown user",
+    "yes": "Yes",
+    "no": "No",
+    "actions": {
+      "CREATE": "Create", "UPDATE": "Update", "DELETE": "Delete",
+      "CREATE_USER": "Create user", "UPDATE_USER_ROLE": "Change user role",
+      "BOOKING_CLEANING_STATUS_CHANGED": "Change cleaning status",
+      "PRICING_STORE_SYNC": "Sync pricing plans"
+    },
+    "entities": {
+      "BOOKING": "Booking", "PROPERTY": "Property", "ROOM": "Room",
+      "USER": "User", "PAYMENT": "Payment", "PRICING_PLAN": "Pricing plan",
+      "PRICING_STORE": "Pricing plan store"
+    },
+    "fields": {
+      "name": "Name", "full_name": "Full name", "role": "Role", "status": "Status",
+      "booking_code": "Booking code", "guest_name": "Guest name", "cleaning_status": "Cleaning status",
+      "payment_status": "Payment status", "total": "Total", "amount": "Amount"
+    },
+    "enums": {
+      "ADMIN": "Administrator", "SUPER_ADMIN": "Super administrator", "STAFF": "Staff",
+      "CUSTOMER": "Customer", "HOST": "Host", "CLEANED": "Cleaned", "UNCLEANED": "Needs cleaning"
+    },
+    "clearFilters": "Clear filters",
+    "loaded_one": "{{count}} entry shown",
+    "loaded_other": "{{count}} entries shown",
+    "loadOlder": "Show older entries"
+  },
+  "operations": {
+    "calendarDescription": "View the schedule by property and room. Select a booking to view its details or update its status.",
+    "bookingSearch": "Booking code, guest name or phone number",
+    "bookingCount_one": "{{count}} booking",
+    "bookingCount_other": "{{count}} bookings",
+    "cleaningDescription": "Track rooms scheduled for checkout and update their cleaning status.",
+    "cleaningDate": "Housekeeping date",
+    "previousDay": "Previous day",
+    "nextDay": "Next day",
+    "departure": "Checkout time",
+    "cleaningStatus": "Cleaning status",
+    "uncleaned": "Needs cleaning",
+    "cleaned": "Cleaned",
+    "unknownRoom": "Unknown room",
+    "noCleaning": "No rooms match the filters for this day."
   },
   "auth": {
     "welcome": "Welcome back",
@@ -208,6 +263,7 @@
     "statusError": "Unable to update booking status."
   },
   "payments": {
+    "providers": { "MANUAL": "Manual", "CASH": "Cash", "BANK_TRANSFER": "Bank transfer", "CREDIT_CARD": "Card" },
     "manage": "History / record",
     "manageTitle": "Manage payment",
     "history": "Transaction history",

@@ -9,6 +9,7 @@ import { PropertiesPage } from "./features/properties/PropertiesPage";
 import { RoomsPage } from "./features/rooms/RoomsPage";
 import { PricingPlansPage } from "./features/pricing/PricingPlansPage";
 import { BookingsPage } from "./features/bookings/BookingsPage";
+import { CleaningPage } from "./features/cleaning/CleaningPage";
 import { PaymentsPage } from "./features/payments/PaymentsPage";
 import { UsersPage } from "./features/users/UsersPage";
 import { AnalyticsPage } from "./features/analytics/AnalyticsPage";
@@ -30,6 +31,8 @@ function Protected() {
         <Route path="rooms" element={<RoomsPage />} />
         <Route path="pricing-plans" element={<PricingPlansPage />} />
         <Route path="bookings" element={<BookingsPage />} />
+        <Route path="calendar" element={<DashboardPage key="calendar" calendarOnly />} />
+        <Route path="cleaning" element={<CleaningPage />} />
         <Route path="payments" element={<PaymentsPage />} />
         <Route path="users" element={<UsersPage />} />
         <Route path="analytics" element={<AnalyticsPage />} />

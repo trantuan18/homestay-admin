@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
@@ -6,6 +7,8 @@ import { Plus, Eye, FileText, CheckCircle2, AlertCircle } from "lucide-react";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { BookingReceiptModal } from "./BookingReceiptModal";
+import { matchesBookingSearch } from "./booking-search";
+import { canChangeCleaningStatus } from "./cleaning-status";
 import {
   bookingsApi,
   paymentsApi,
@@ -80,7 +83,14 @@ export function BookingsPage() {
   const statusWrapRef = useRef<HTMLDivElement>(null);
   const [from, setFrom] = useState(getTodayStr);
   const [to, setTo] = useState(getTomorrowStr);
-  const [createOpen, setCreateOpen] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const createOpen = searchParams.get("create") === "1";
+  const setCreateOpen = (open: boolean) => {
+    const next = new URLSearchParams(searchParams);
+    if (open) next.set("create", "1");
+    else next.delete("create");
+    setSearchParams(next, { replace: true });
+  };
   const [detailBooking, setDetailBooking] = useState<Booking | null>(null);
   const [receiptBooking, setReceiptBooking] = useState<Booking | null>(null);
   const [partialPayTarget, setPartialPayTarget] = useState<{
@@ -137,6 +147,8 @@ export function BookingsPage() {
     }) => bookingsApi.updateStatus(id, next, reason ?? getStatusReason(next)),
     onSuccess: (_, variables) => {
       qc.invalidateQueries({ queryKey: ["admin-bookings"] });
+      qc.invalidateQueries({ queryKey: ["admin-booking-chart"] });
+      qc.invalidateQueries({ queryKey: ["admin-dashboard"] });
       setDetailBooking((current) =>
         current && current.id === variables.id
           ? { ...current, status: variables.next }
@@ -178,6 +190,8 @@ export function BookingsPage() {
     },
     onSuccess: (_, variables) => {
       qc.invalidateQueries({ queryKey: ["admin-bookings"] });
+      qc.invalidateQueries({ queryKey: ["admin-booking-chart"] });
+      qc.invalidateQueries({ queryKey: ["admin-dashboard"] });
       setDetailBooking((current) =>
         current && current.id === variables.id
           ? {
@@ -209,6 +223,7 @@ export function BookingsPage() {
     }) => bookingsApi.updateCleaningStatus(id, cleaning_status),
     onSuccess: (_, variables) => {
       qc.invalidateQueries({ queryKey: ["admin-bookings"] });
+      qc.invalidateQueries({ queryKey: ["admin-booking-chart"] });
       setDetailBooking((current) =>
         current && current.id === variables.id
           ? { ...current, cleaning_status: variables.cleaning_status }
@@ -299,6 +314,8 @@ export function BookingsPage() {
     },
     onSuccess: (response) => {
       qc.invalidateQueries({ queryKey: ["admin-bookings"] });
+      qc.invalidateQueries({ queryKey: ["admin-booking-chart"] });
+      qc.invalidateQueries({ queryKey: ["admin-dashboard"] });
       setCreateOpen(false);
       setBookingForm(getDefaultBookingForm());
       const total = response?.data?.total;
@@ -313,16 +330,10 @@ export function BookingsPage() {
     onError: (error) =>
       toast.error(`${t("bookings.createError")} ${apiError(error)}`),
   });
-  const data = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    return (q.data?.data || []).filter(
-      (booking) =>
-        (!term ||
-          [booking.booking_code, booking.guest_name, booking.guest_email].some(
-            (value) => value?.toLowerCase().includes(term),
-          )),
-    );
-  }, [q.data, search]);
+  const data = useMemo(
+    () => (q.data?.data || []).filter((booking) => matchesBookingSearch(booking, search)),
+    [q.data, search],
+  );
   const submitBooking = (event: React.FormEvent) => {
     event.preventDefault();
 
@@ -394,9 +405,11 @@ export function BookingsPage() {
       <div className="panel">
         <div className="toolbar">
           <input
+            type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder={t("common.search")}
+            placeholder={t("operations.bookingSearch")}
+            aria-label={t("common.search")}
           />
           <label className="booking-date-filter">
             <span>{t("bookings.fromDate")}</span>
@@ -565,21 +578,23 @@ export function BookingsPage() {
                             </span>
                           )}
                         </div>
-                        <select
-                          aria-label="Đổi trạng thái dọn phòng"
-                          value={b.cleaning_status || "UNCLEANED"}
-                          disabled={updateCleaningStatus.isPending}
-                          className="status-inline-select"
-                          onChange={(event) =>
-                            updateCleaningStatus.mutate({
-                              id: b.id,
-                              cleaning_status: event.target.value as "UNCLEANED" | "CLEANED",
-                            })
-                          }
-                        >
-                          <option value="UNCLEANED">Chưa dọn</option>
-                          <option value="CLEANED">Đã dọn</option>
-                        </select>
+                        {canChangeCleaningStatus(b.status) && (
+                          <select
+                            aria-label="Đổi trạng thái dọn phòng"
+                            value={b.cleaning_status || "UNCLEANED"}
+                            disabled={updateCleaningStatus.isPending}
+                            className="status-inline-select"
+                            onChange={(event) =>
+                              updateCleaningStatus.mutate({
+                                id: b.id,
+                                cleaning_status: event.target.value as "UNCLEANED" | "CLEANED",
+                              })
+                            }
+                          >
+                            <option value="UNCLEANED">Chưa dọn</option>
+                            <option value="CLEANED">Đã dọn</option>
+                          </select>
+                        )}
                       </div>
                     </td>
                     <td>
@@ -1127,21 +1142,23 @@ export function BookingsPage() {
                       <AlertCircle size={13} /> Chưa dọn phòng
                     </span>
                   )}
-                  <select
-                    aria-label="Cập nhật trạng thái dọn phòng"
-                    value={detailBooking.cleaning_status || "UNCLEANED"}
-                    disabled={updateCleaningStatus.isPending}
-                    className="status-inline-select"
-                    onChange={(event) =>
-                      updateCleaningStatus.mutate({
-                        id: detailBooking.id,
-                        cleaning_status: event.target.value as "UNCLEANED" | "CLEANED",
-                      })
-                    }
-                  >
-                    <option value="UNCLEANED">Chưa dọn</option>
-                    <option value="CLEANED">Đã dọn</option>
-                  </select>
+                  {canChangeCleaningStatus(detailBooking.status) && (
+                    <select
+                      aria-label="Cập nhật trạng thái dọn phòng"
+                      value={detailBooking.cleaning_status || "UNCLEANED"}
+                      disabled={updateCleaningStatus.isPending}
+                      className="status-inline-select"
+                      onChange={(event) =>
+                        updateCleaningStatus.mutate({
+                          id: detailBooking.id,
+                          cleaning_status: event.target.value as "UNCLEANED" | "CLEANED",
+                        })
+                      }
+                    >
+                      <option value="UNCLEANED">Chưa dọn</option>
+                      <option value="CLEANED">Đã dọn</option>
+                    </select>
+                  )}
                 </div>
               </div>
             </div>

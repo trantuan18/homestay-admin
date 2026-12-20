@@ -7,6 +7,8 @@ import {
   Building2,
   DoorOpen,
   CalendarDays,
+  ListChecks,
+  Sparkles,
   CreditCard,
   Users,
   BarChart3,
@@ -28,10 +30,12 @@ import { notificationsApi } from "../features/dashboard/api";
 
 const nav = [
   ["/admin", "nav.dashboard", LayoutDashboard],
+  ["/admin/calendar", "nav.calendar", CalendarDays],
+  ["/admin/bookings", "nav.bookings", ListChecks],
+  ["/admin/cleaning", "nav.cleaning", Sparkles],
   ["/admin/properties", "nav.properties", Building2],
   ["/admin/rooms", "nav.rooms", DoorOpen],
   ["/admin/pricing-plans", "nav.pricingPlans", Tag],
-  ["/admin/bookings", "nav.bookings", CalendarDays],
   ["/admin/payments", "nav.payments", CreditCard],
   ["/admin/users", "nav.users", Users],
   ["/admin/analytics", "nav.analytics", BarChart3],
@@ -56,6 +60,7 @@ export function MainLayout({ children }: { children: ReactNode }) {
 
   const userName = localStorage.getItem("user_name") || "Admin";
   const userRole = localStorage.getItem("user_role") || "ADMIN";
+  const userRoleLabel = t(`auditLogs.enums.${userRole}`, userRole);
   const userInitials = userName
     .split(" ")
     .map((w) => w[0])
@@ -164,7 +169,7 @@ export function MainLayout({ children }: { children: ReactNode }) {
               <div className="avatar">{userInitials}</div>
               <div>
                 <b>{userName}</b>
-                <span>{userRole}</span>
+                <span>{userRoleLabel}</span>
               </div>
               <button className="icon-btn" onClick={signOut} title={t("auth.logout", "Đăng xuất")}>
                 <LogOut size={16} />
@@ -338,7 +343,7 @@ export function MainLayout({ children }: { children: ReactNode }) {
                 >
                   <div style={{ padding: "6px 8px", borderBottom: "1px solid var(--color-border)" }}>
                     <b style={{ display: "block", fontSize: "13px" }}>{userName}</b>
-                    <small className="muted" style={{ fontSize: "11px" }}>{userRole}</small>
+                    <small className="muted" style={{ fontSize: "11px" }}>{userRoleLabel}</small>
                   </div>
                   <button
                     className="ghost"

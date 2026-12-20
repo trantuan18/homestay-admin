@@ -58,12 +58,18 @@ export function PricingPlansPage() {
     queryKey: ["admin-pricing-plans"],
     queryFn: () => pricingPlansApi.list(),
   });
+  const refreshPricing = () => Promise.all([
+    qc.invalidateQueries({ queryKey: ["admin-pricing-plans"] }),
+    qc.invalidateQueries({ queryKey: ["admin-properties"] }),
+    qc.invalidateQueries({ queryKey: ["admin-rooms"] }),
+    qc.invalidateQueries({ queryKey: ["booking-price-estimate"] }),
+  ]);
 
   const saveMutation = useMutation({
     mutationFn: (data: Partial<PricingPlan>) =>
       editing ? pricingPlansApi.update(editing.id, data) : pricingPlansApi.create(data),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["admin-pricing-plans"] });
+    onSuccess: async () => {
+      await refreshPricing();
       setModalOpen(false);
       setEditing(null);
       toast.success(editing ? "Đã cập nhật bảng giá" : "Đã tạo bảng giá mới");
@@ -75,8 +81,8 @@ export function PricingPlansPage() {
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => pricingPlansApi.delete(id),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["admin-pricing-plans"] });
+    onSuccess: async () => {
+      await refreshPricing();
       toast.success("Đã xóa bảng giá");
     },
     onError: (err) => {
@@ -86,9 +92,9 @@ export function PricingPlansPage() {
 
   const setDefaultMutation = useMutation({
     mutationFn: (plan: PricingPlan) =>
-      pricingPlansApi.update(plan.id, { ...plan, is_default: true }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["admin-pricing-plans"] });
+      pricingPlansApi.update(plan.id, { is_default: true }),
+    onSuccess: async () => {
+      await refreshPricing();
       toast.success("Đã đặt làm bảng giá mặc định");
     },
     onError: (err) => {

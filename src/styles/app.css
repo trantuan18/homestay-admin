@@ -100,6 +100,7 @@
   display: grid;
   gap: 5px;
   margin-top: 8px;
+  overflow-y: auto;
 }
 .sidebar nav button,
 .sidebar-bottom > button {
@@ -1369,6 +1370,73 @@ button {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
+}
+.audit-filters {
+  grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.audit-filter-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.audit-values {
+  margin: 0;
+  padding: 12px;
+  background: var(--color-surface-2);
+  border-radius: var(--radius-sm);
+}
+.audit-values > div {
+  display: grid;
+  grid-template-columns: minmax(110px, 1fr) 2fr;
+  gap: 8px;
+  padding: 3px 0;
+}
+.audit-values dt { color: var(--color-muted); }
+.audit-values dd { margin: 0; overflow-wrap: anywhere; }
+.calendar-bookings {
+  margin-top: 16px;
+}
+.cleaning-panel .cleaning-toolbar,
+.cleaning-filters,
+.cleaning-day-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.cleaning-panel .cleaning-toolbar {
+  gap: 16px;
+  align-items: flex-end;
+}
+.cleaning-toolbar > label,
+.cleaning-date-field {
+  display: grid;
+  gap: 6px;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+.cleaning-toolbar input,
+.cleaning-toolbar select {
+  padding: 8px 10px;
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+.cleaning-filters {
+  margin: 18px 0;
+}
+.cleaning-filters .secondary[aria-pressed="true"] {
+  color: var(--color-primary-text);
+  border-color: var(--color-primary-text);
+  background: var(--color-primary-soft);
+}
+.cleaning-filters strong {
+  margin-inline-start: 4px;
 }
 .form-grid label {
   display: flex;

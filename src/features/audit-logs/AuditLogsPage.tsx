@@ -1,12 +1,28 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { RefreshCw, Eye } from "lucide-react";
-import { auditLogsApi } from "../dashboard/api";
+import { auditLogsApi, usersApi } from "../dashboard/api";
 import type { AuditLog } from "../../types/api";
 import { Loading } from "../../components/ui/Loading";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { Modal } from "../../components/ui/Modal";
+
+const emptyFilters = { search: "", actor: "", from: "", to: "", action: "", entity: "" };
+type AuditFilters = typeof emptyFilters;
+type AuditPage = { logs: AuditLog[]; nextOffset?: number };
+
+const auditQueryKey = (filters: AuditFilters) => ["admin-audit-logs", filters];
+const auditActors = queryOptions({
+  queryKey: ["admin-users", "audit-labels"],
+  queryFn: async () => new Map((await usersApi.list({ offset: 0, limit: 100 })).data.map((user) => [user.id, user.full_name])),
+  staleTime: 60_000,
+});
+const missingActor = (log: AuditLog) => Boolean(log.user_id && !log.profiles?.full_name?.trim());
+const normalizeSearch = (value?: string | null) =>
+  (value ?? "").trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d");
+const words = (value: string) => value.replace(/[_-]+/g, " ").toLowerCase().replace(/^./, (letter) => letter.toUpperCase());
+const isInternalId = (value: string) => /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(value);
 
 const getEntityLabel = (log?: AuditLog | null): string | null => {
   if (!log) return null;
@@ -16,52 +32,126 @@ const getEntityLabel = (log?: AuditLog | null): string | null => {
     const candidate =
       src.name ??
       src.full_name ??
-      src.email ??
       src.booking_code ??
       src.guest_name ??
       src.title ??
       src.rule_name;
-    if (typeof candidate === "string" && candidate.trim()) {
+    if (typeof candidate === "string" && candidate.trim() && !isInternalId(candidate.trim())) {
       return candidate.trim();
     }
   }
   return null;
 };
 
+async function getAuditPage(
+  filters: AuditFilters,
+  offset: number,
+  signal: AbortSignal,
+  lookupActors: () => Promise<Map<string, string> | undefined>,
+): Promise<AuditPage> {
+  const from = filters.from ? new Date(`${filters.from}T00:00:00`).getTime() : -Infinity;
+  const to = filters.to ? new Date(`${filters.to}T00:00:00`) : null;
+  const before = to ? to.setDate(to.getDate() + 1) : Infinity;
+  const search = normalizeSearch(filters.search);
+  const actor = normalizeSearch(filters.actor);
+
+  // The API orders logs newest first. Continue past pages with no matches.
+  let currentOffset = offset;
+  while (true) {
+    const page = await auditLogsApi.list(
+      {
+        limit: 100,
+        offset: currentOffset,
+        action: filters.action || undefined,
+        entity_type: filters.entity || undefined,
+      },
+      signal,
+    );
+    const logs: AuditLog[] = [];
+    let reachedStart = false;
+    const directory = (actor || search) && page.data.some(missingActor) ? await lookupActors() : undefined;
+
+    for (const log of page.data) {
+      const time = Date.parse(log.created_at);
+      if (time < from) {
+        reachedStart = true;
+        break;
+      }
+      if (time >= before) continue;
+      if (filters.action && log.action !== filters.action) continue;
+      if (filters.entity && log.entity_type !== filters.entity) continue;
+
+      const actorFields = log.user_id
+        ? [log.user_id, log.profiles?.full_name, directory?.get(log.user_id)]
+        : ["Hệ thống", "System"];
+      if (actor && !actorFields.some((value) => normalizeSearch(value).includes(actor))) {
+        continue;
+      }
+      if (
+        search &&
+        ![log.action, log.entity_type, log.entity_id, getEntityLabel(log), ...actorFields]
+          .some((value) => normalizeSearch(value).includes(search))
+      ) continue;
+      logs.push(log);
+    }
+
+    const nextOffset = currentOffset + page.data.length;
+    if (reachedStart || !page.data.length || nextOffset >= page.total) return { logs };
+    if (logs.length) return { logs, nextOffset };
+    currentOffset = nextOffset;
+  }
+}
+
 export function AuditLogsPage() {
   const { t } = useTranslation();
-  const [search, setSearch] = useState("");
-  const [actionFilter, setActionFilter] = useState("ALL");
-  const [entityFilter, setEntityFilter] = useState("ALL");
+  const qc = useQueryClient();
+  const [draft, setDraft] = useState(emptyFilters);
+  const [filters, setFilters] = useState(emptyFilters);
   const [selectedLog, setSelectedLog] = useState<AuditLog | null>(null);
 
-  const q = useQuery({
-    queryKey: ["admin-audit-logs"],
-    queryFn: () => auditLogsApi.list({ limit: 100 }),
+  const q = useInfiniteQuery({
+    queryKey: auditQueryKey(filters),
+    queryFn: ({ pageParam, signal }) => getAuditPage(filters, pageParam, signal, () =>
+      qc.fetchQuery(auditActors).catch(() => undefined)),
+    initialPageParam: 0,
+    getNextPageParam: (page) => page.nextOffset,
     staleTime: 15_000,
     retry: 1,
   });
 
-  if (q.isLoading) return <Loading />;
-  if (q.isError)
-    return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
+  const logs = q.data?.pages.flatMap((page) => page.logs) ?? [];
+  const actors = useQuery({ ...auditActors, enabled: logs.some(missingActor) });
+  const recent = qc.getQueryData<InfiniteData<AuditPage>>(auditQueryKey(emptyFilters));
+  const availableLogs = [...logs, ...(recent?.pages.flatMap((page) => page.logs) ?? [])];
+  const actions = [...new Set([draft.action, ...availableLogs.map((log) => log.action)])].filter(Boolean).sort();
+  const entities = [...new Set([draft.entity, ...availableLogs.map((log) => log.entity_type)])].filter(Boolean).sort();
+  const setFilter = (key: keyof AuditFilters, value: string) =>
+    setDraft((current) => ({ ...current, [key]: value }));
+  const actionName = (action: string) => t(`auditLogs.actions.${action}`, words(action));
+  const entityName = (entity: string) => t(`auditLogs.entities.${entity}`, words(entity));
+  const actorName = (log: AuditLog) => log.profiles?.full_name?.trim() ||
+    actors.data?.get(log.user_id)?.trim() ||
+    t(log.user_id ? "auditLogs.unknownActor" : "auditLogs.system");
 
-  const logs = q.data?.data || [];
-
-  const filteredLogs = logs.filter((log) => {
-    const s = search.trim().toLowerCase();
-    const matchesSearch =
-      !s ||
-      [log.action, log.entity_type, log.entity_id, log.user_id, log.profiles?.full_name].some(
-        (v) => (v || "").toLowerCase().includes(s),
-      );
-    const matchesAction = actionFilter === "ALL" || log.action === actionFilter;
-    const matchesEntity = entityFilter === "ALL" || log.entity_type === entityFilter;
-    return matchesSearch && matchesAction && matchesEntity;
-  });
-
-  const actions = Array.from(new Set(logs.map((l) => l.action))).filter(Boolean);
-  const entities = Array.from(new Set(logs.map((l) => l.entity_type))).filter(Boolean);
+  const displayValues = (values: Record<string, unknown>) => {
+    const fields = Object.entries(values).filter(([key, value]) =>
+      !/(^id$|_ids?$|uuid|token|password|transaction)/i.test(key) &&
+      (typeof value === "number" || typeof value === "boolean" ||
+        (typeof value === "string" && Boolean(value.trim()) && !isInternalId(value.trim()))),
+    );
+    if (!fields.length) return <p className="muted">{t("common.empty")}</p>;
+    return (
+      <dl className="audit-values">
+        {fields.map(([key, value]) => (
+          <div key={key}>
+            <dt>{t(`auditLogs.fields.${key}`, words(key))}</dt>
+            <dd>{typeof value === "boolean" ? t(value ? "auditLogs.yes" : "auditLogs.no") :
+              typeof value === "string" ? t(`status.${value}`, t(`auditLogs.enums.${value}`, value)) : String(value)}</dd>
+          </div>
+        ))}
+      </dl>
+    );
+  };
 
   return (
     <>
@@ -74,51 +164,67 @@ export function AuditLogsPage() {
       </div>
 
       <div className="panel">
-        <div className="toolbar">
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t("common.search")}
-          />
-          <select
-            value={actionFilter}
-            onChange={(e) => setActionFilter(e.target.value)}
-            aria-label="Filter Action"
-          >
-            <option value="ALL">{t("common.all")} Hành động</option>
-            {actions.map((act) => (
-              <option key={act} value={act}>
-                {act}
-              </option>
-            ))}
-          </select>
-          <select
-            value={entityFilter}
-            onChange={(e) => setEntityFilter(e.target.value)}
-            aria-label="Filter Entity"
-          >
-            <option value="ALL">{t("common.all")} Đối tượng</option>
-            {entities.map((ent) => (
-              <option key={ent} value={ent}>
-                {ent}
-              </option>
-            ))}
-          </select>
-          <button
-            className="ghost icon-btn"
-            onClick={() => q.refetch()}
-            disabled={q.isFetching}
-            aria-label={t("common.refresh")}
-            title={t("common.refresh")}
-          >
-            <RefreshCw size={16} />
-          </button>
-          <span className="toolbar-meta">
-            {filteredLogs.length} / {logs.length}
-          </span>
-        </div>
+        <form className="form-grid audit-filters" onSubmit={(event) => {
+          event.preventDefault();
+          setFilters({ ...draft, search: draft.search.trim(), actor: draft.actor.trim() });
+        }}>
+          <label>
+            <span>{t("auditLogs.keyword")}</span>
+            <input type="search" value={draft.search} onChange={(e) => setFilter("search", e.target.value)} />
+          </label>
+          <label>
+            <span>{t("auditLogs.actor")}</span>
+            <input
+              type="search"
+              value={draft.actor}
+              onChange={(e) => setFilter("actor", e.target.value)}
+              placeholder={t("auditLogs.actorPlaceholder")}
+            />
+          </label>
+          <label>
+            <span>{t("bookings.fromDate")}</span>
+            <input type="date" value={draft.from} max={draft.to || undefined} onChange={(e) => setFilter("from", e.target.value)} />
+          </label>
+          <label>
+            <span>{t("bookings.toDate")}</span>
+            <input type="date" value={draft.to} min={draft.from || undefined} onChange={(e) => setFilter("to", e.target.value)} />
+          </label>
+          <label>
+            <span id="audit-action-label">{t("auditLogs.action")}</span>
+            <select aria-labelledby="audit-action-label" value={draft.action} onChange={(e) => setFilter("action", e.target.value)}>
+              <option value="">{t("common.all")}</option>
+              {actions.map((action) => <option key={action} value={action}>{actionName(action)}</option>)}
+            </select>
+          </label>
+          <label>
+            <span id="audit-entity-label">{t("auditLogs.entity")}</span>
+            <select aria-labelledby="audit-entity-label" value={draft.entity} onChange={(e) => setFilter("entity", e.target.value)}>
+              <option value="">{t("common.all")}</option>
+              {entities.map((entity) => <option key={entity} value={entity}>{entityName(entity)}</option>)}
+            </select>
+          </label>
+          <div className="audit-filter-actions">
+            <button className="primary" type="submit">{t("common.search")}</button>
+            <button className="secondary" type="button" onClick={() => {
+              setDraft(emptyFilters);
+              setFilters(emptyFilters);
+            }}>{t("auditLogs.clearFilters")}</button>
+            <button
+              type="button"
+              className="ghost icon-btn"
+              onClick={() => q.refetch()}
+              disabled={q.isFetching}
+              aria-label={t("common.refresh")}
+              title={t("common.refresh")}
+            >
+              <RefreshCw size={16} />
+            </button>
+          </div>
+        </form>
 
-        <div className="table-wrap">
+        {q.isPending ? <Loading /> : !q.data ? (
+          <ErrorState error={q.error} onRetry={() => q.refetch()} />
+        ) : <div className="table-wrap">
           <table>
             <thead>
               <tr>
@@ -130,28 +236,20 @@ export function AuditLogsPage() {
               </tr>
             </thead>
             <tbody>
-              {filteredLogs.length ? (
-                filteredLogs.map((log) => (
+              {logs.length ? (
+                logs.map((log) => (
                   <tr key={log.id}>
                     <td>
                       <span className="role-chip" style={{ background: "var(--color-primary-soft)", color: "var(--color-primary-text)" }}>
-                        {log.action}
+                        {actionName(log.action)}
                       </span>
                     </td>
                     <td>
-                      <b>{log.entity_type}</b>
-                      {(getEntityLabel(log) || log.entity_id) && (
-                        <small className="subline" title={log.entity_id}>
-                          {getEntityLabel(log) || `${log.entity_id.slice(0, 8)}...`}
-                        </small>
-                      )}
+                      <b>{entityName(log.entity_type)}</b>
+                      {getEntityLabel(log) && <small className="subline">{getEntityLabel(log)}</small>}
                     </td>
                     <td>
-                      {log.profiles?.full_name ? (
-                        <span>{log.profiles.full_name}</span>
-                      ) : (
-                        <span className="muted">{log.user_id ? `${log.user_id.slice(0, 8)}...` : "Hệ thống"}</span>
-                      )}
+                      {actorName(log)}
                     </td>
                     <td>{new Date(log.created_at).toLocaleString()}</td>
                     <td>
@@ -174,16 +272,27 @@ export function AuditLogsPage() {
               )}
             </tbody>
           </table>
-        </div>
+        </div>}
+        {q.data && q.isError && <ErrorState error={q.error} />}
+        {q.data && (
+          <div className="pagination">
+            <span role="status" className="muted">{t("auditLogs.loaded", { count: logs.length })}</span>
+            {q.hasNextPage && (
+              <button className="secondary" onClick={() => q.fetchNextPage()} disabled={q.isFetching}>
+                {q.isFetchingNextPage ? t("common.loading") : t("auditLogs.loadOlder")}
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       <Modal
         open={Boolean(selectedLog)}
         onClose={() => setSelectedLog(null)}
-        title={selectedLog?.action || "Chi tiết Audit Log"}
+        title={selectedLog ? actionName(selectedLog.action) : t("nav.auditLogs")}
         description={
           selectedLog
-            ? `${selectedLog.entity_type} · ${getEntityLabel(selectedLog) || selectedLog.entity_id}`
+            ? [entityName(selectedLog.entity_type), getEntityLabel(selectedLog)].filter(Boolean).join(" · ")
             : ""
         }
         footer={
@@ -204,28 +313,14 @@ export function AuditLogsPage() {
               <p className="muted" style={{ fontSize: "0.85rem", marginBottom: "0.25rem" }}>
                 Người thực hiện
               </p>
-              {selectedLog.profiles?.full_name ? (
-                <b>{selectedLog.profiles.full_name}</b>
-              ) : (
-                <code>{selectedLog.user_id || "Hệ thống"}</code>
-              )}
+              <b>{actorName(selectedLog)}</b>
             </div>
             {selectedLog.old_value && (
               <div>
                 <p className="muted" style={{ fontSize: "0.85rem", marginBottom: "0.25rem" }}>
                   Giá trị trước (Old Value)
                 </p>
-                <pre
-                  style={{
-                    background: "var(--color-surface-2)",
-                    padding: "0.75rem",
-                    borderRadius: "6px",
-                    overflowX: "auto",
-                    fontSize: "0.8rem",
-                  }}
-                >
-                  {JSON.stringify(selectedLog.old_value, null, 2)}
-                </pre>
+                {displayValues(selectedLog.old_value)}
               </div>
             )}
             {selectedLog.new_value && (
@@ -233,17 +328,7 @@ export function AuditLogsPage() {
                 <p className="muted" style={{ fontSize: "0.85rem", marginBottom: "0.25rem" }}>
                   Giá trị sau (New Value)
                 </p>
-                <pre
-                  style={{
-                    background: "var(--color-surface-2)",
-                    padding: "0.75rem",
-                    borderRadius: "6px",
-                    overflowX: "auto",
-                    fontSize: "0.8rem",
-                  }}
-                >
-                  {JSON.stringify(selectedLog.new_value, null, 2)}
-                </pre>
+                {displayValues(selectedLog.new_value)}
               </div>
             )}
           </div>

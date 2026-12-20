@@ -237,7 +237,6 @@ export function PaymentsPage() {
                       <th>{t("table.payment")}</th>
                       <th>{t("table.total")}</th>
                       <th>Cổng</th>
-                      <th>Mã GD</th>
                       <th>{t("table.time")}</th>
                     </tr>
                   </thead>
@@ -255,10 +254,7 @@ export function PaymentsPage() {
                             ₫
                           </b>
                         </td>
-                        <td>{payment.provider}</td>
-                        <td>
-                          <small>{payment.transaction_id || "—"}</small>
-                        </td>
+                        <td>{t(`payments.providers.${payment.provider}`, payment.provider?.replace(/_/g, " ") || "—")}</td>
                         <td>
                           {payment.paid_at || payment.created_at
                             ? new Date(
@@ -302,10 +298,9 @@ export function PaymentsPage() {
                   value={provider}
                   onChange={(e) => setProvider(e.target.value)}
                 >
-                  <option value="MANUAL">Thủ công (MANUAL)</option>
-                  <option value="CASH">Tiền mặt (CASH)</option>
-                  <option value="BANK_TRANSFER">Chuyển khoản (BANK_TRANSFER)</option>
-                  <option value="CREDIT_CARD">Thẻ (CREDIT_CARD)</option>
+                  {['MANUAL', 'CASH', 'BANK_TRANSFER', 'CREDIT_CARD'].map((method) => (
+                    <option key={method} value={method}>{t(`payments.providers.${method}`)}</option>
+                  ))}
                 </select>
               </label>
               <label>

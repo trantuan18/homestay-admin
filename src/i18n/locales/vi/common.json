@@ -3,6 +3,8 @@
   "adminConsole": "ADMIN CONSOLE",
   "nav": {
     "dashboard": "Tổng quan",
+    "calendar": "Lịch đặt phòng",
+    "cleaning": "Dọn phòng",
     "properties": "Cơ sở lưu trú",
     "rooms": "Phòng",
     "pricingPlans": "Bảng giá tiền",
@@ -48,6 +50,57 @@
     "allProperties": "Tất cả cơ sở",
     "minutes": "phút",
     "hourShort": "giờ"
+  },
+  "auditLogs": {
+    "desc": "Theo dõi và kiểm tra lịch sử thao tác của quản trị viên và hệ thống.",
+    "keyword": "Từ khóa",
+    "actor": "Người thực hiện",
+    "actorPlaceholder": "Tên hoặc mã người dùng",
+    "action": "Hành động",
+    "entity": "Đối tượng",
+    "time": "Thời gian",
+    "system": "Hệ thống",
+    "unknownActor": "Người dùng chưa xác định",
+    "yes": "Có",
+    "no": "Không",
+    "actions": {
+      "CREATE": "Tạo mới", "UPDATE": "Cập nhật", "DELETE": "Xóa",
+      "CREATE_USER": "Tạo người dùng", "UPDATE_USER_ROLE": "Đổi quyền người dùng",
+      "BOOKING_CLEANING_STATUS_CHANGED": "Đổi trạng thái dọn phòng",
+      "PRICING_STORE_SYNC": "Đồng bộ bảng giá"
+    },
+    "entities": {
+      "BOOKING": "Đơn đặt phòng", "PROPERTY": "Cơ sở lưu trú", "ROOM": "Phòng",
+      "USER": "Người dùng", "PAYMENT": "Thanh toán", "PRICING_PLAN": "Bảng giá",
+      "PRICING_STORE": "Kho bảng giá"
+    },
+    "fields": {
+      "name": "Tên", "full_name": "Họ tên", "role": "Vai trò", "status": "Trạng thái",
+      "booking_code": "Mã đơn", "guest_name": "Tên khách", "cleaning_status": "Dọn phòng",
+      "payment_status": "Thanh toán", "total": "Tổng tiền", "amount": "Số tiền"
+    },
+    "enums": {
+      "ADMIN": "Quản trị viên", "SUPER_ADMIN": "Quản trị cấp cao", "STAFF": "Nhân viên",
+      "CUSTOMER": "Khách hàng", "HOST": "Chủ nhà", "CLEANED": "Đã dọn", "UNCLEANED": "Chưa dọn"
+    },
+    "clearFilters": "Xóa bộ lọc",
+    "loaded": "{{count}} mục đã hiển thị",
+    "loadOlder": "Xem nhật ký cũ hơn"
+  },
+  "operations": {
+    "calendarDescription": "Xem lịch theo cơ sở và phòng. Chọn một đơn trên lịch để xem chi tiết hoặc cập nhật trạng thái.",
+    "bookingSearch": "Mã đơn, tên khách hoặc số điện thoại",
+    "bookingCount": "{{count}} đơn đặt",
+    "cleaningDescription": "Theo dõi các phòng đến lịch trả trong ngày và cập nhật tiến độ dọn phòng.",
+    "cleaningDate": "Ngày dọn phòng",
+    "previousDay": "Ngày trước",
+    "nextDay": "Ngày sau",
+    "departure": "Giờ trả phòng",
+    "cleaningStatus": "Trạng thái dọn phòng",
+    "uncleaned": "Chưa dọn",
+    "cleaned": "Đã dọn",
+    "unknownRoom": "Phòng chưa xác định",
+    "noCleaning": "Không có phòng phù hợp với bộ lọc ngày này."
   },
   "auth": {
     "welcome": "Chào mừng trở lại",
@@ -208,6 +261,7 @@
     "statusError": "Không thể cập nhật trạng thái đặt phòng."
   },
   "payments": {
+    "providers": { "MANUAL": "Thủ công", "CASH": "Tiền mặt", "BANK_TRANSFER": "Chuyển khoản", "CREDIT_CARD": "Thẻ" },
     "manage": "Lịch sử / ghi nhận",
     "manageTitle": "Quản lý thanh toán",
     "history": "Lịch sử giao dịch",

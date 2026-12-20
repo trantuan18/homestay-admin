@@ -287,15 +287,18 @@ export const notificationsApi = {
 };
 
 export const auditLogsApi = {
-  list: async (params: {
-    action?: string;
-    entity_type?: string;
-    user_id?: string;
-    limit?: number;
-    offset?: number;
-  } = {}) => {
+  list: async (
+    params: {
+      action?: string;
+      entity_type?: string;
+      user_id?: string;
+      limit?: number;
+      offset?: number;
+    } = {},
+    signal?: AbortSignal,
+  ) => {
     return parseList<import("../../types/api").AuditLog>(
-      (await http.get("/api/admin/audit-logs", { params })).data,
+      (await http.get("/api/admin/audit-logs", { params, signal })).data,
     );
   },
 };
@@ -441,7 +444,8 @@ export const pricingPlansApi = {
       success: boolean;
       data: import("../../types/api").PricingPlan;
     }>(`/api/admin/pricing-plans/${id}`, payload);
-    return res.data?.data;
+    if (!res.data?.success || !res.data.data) throw new Error("Pricing plan was not saved");
+    return res.data.data;
   },
   delete: async (id: string) => {
     return (await http.delete(`/api/admin/pricing-plans/${id}`, { data: {} })).data;
