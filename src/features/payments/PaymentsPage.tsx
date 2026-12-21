@@ -11,7 +11,7 @@ import { ErrorState } from "../../components/ui/ErrorState";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import { Modal } from "../../components/ui/Modal";
 import { MoneyInput } from "../../components/ui/MoneyInput";
-import { discountLines, isCoveredByVoucher, voucherLabel } from "../bookings/voucher-display";
+import { checkoutBalance, discountLines, isCoveredByVoucher, voucherLabel } from "../bookings/voucher-display";
 import { formatVND } from "../../utils/format";
 
 export function PaymentsPage() {
@@ -39,12 +39,16 @@ export function PaymentsPage() {
     enabled: Boolean(selected),
   });
 
+  const hasCheckoutSurcharge = Number(selected?.checkout_surcharge) > 0;
+  const balance = hasCheckoutSurcharge && selected && history.data
+    ? checkoutBalance(selected, history.data.data) : null;
+  const paymentAmount = hasCheckoutSurcharge && paymentStatus === "PAID" ? balance : Number(amount);
   const record = useMutation({
     mutationFn: () =>
       paymentsApi.record(selected!.id, {
         payment_status: paymentStatus,
         ...(paymentStatus === "PAID" || paymentStatus === "PARTIAL"
-          ? { amount: Number(amount) }
+          ? { amount: paymentAmount ?? undefined }
           : {}),
         provider: provider || "MANUAL",
         transaction_id: transactionId || undefined,
@@ -66,7 +70,7 @@ export function PaymentsPage() {
     if (isCoveredByVoucher(selected)) return;
     if (
       (paymentStatus === "PAID" || paymentStatus === "PARTIAL") &&
-      (!Number(amount) || Number(amount) <= 0)
+      (!paymentAmount || paymentAmount <= 0)
     ) {
       toast.error(t("payments.amountRequired"));
       return;
@@ -226,13 +230,16 @@ export function PaymentsPage() {
           </>
         }
       >
-        {selected?.voucher_type && (
+        {selected && (selected.voucher_type || Number(selected.checkout_surcharge) > 0) && (
           <div className="price-breakdown-list">
             {discountLines(selected, t).map(({ label, amount: reduction }) => (
               <div className="price-breakdown-item" key={label}>
                 <span>{label}</span><span>−{formatVND(reduction)}</span>
               </div>
             ))}
+            {Number(selected.checkout_surcharge) > 0 && <div className="price-breakdown-item">
+              <span>{t("bookings.checkoutSurcharge")}</span><span>+{formatVND(selected.checkout_surcharge)}</span>
+            </div>}
             <div className="price-breakdown-item">
               <strong>{t("voucher.payable")}</strong><strong>{formatVND(selected.total)}</strong>
             </div>
@@ -322,13 +329,14 @@ export function PaymentsPage() {
                 </select>
               </label>
               <label>
-                <span>{t("table.total")} (VNĐ)</span>
+                <span>{hasCheckoutSurcharge && paymentStatus === "PAID" ? t("bookings.checkoutBalance") : `${t("table.total")} (VNĐ)`}</span>
                 <MoneyInput
                   allowEmpty
-                  value={amount}
+                  value={hasCheckoutSurcharge && paymentStatus === "PAID" ? balance : amount}
                   onChange={(num) => setAmount(num > 0 ? String(num) : "")}
                   disabled={
-                    paymentStatus !== "PAID" && paymentStatus !== "PARTIAL"
+                    (hasCheckoutSurcharge && paymentStatus === "PAID") ||
+                    (paymentStatus !== "PAID" && paymentStatus !== "PARTIAL")
                   }
                 />
               </label>

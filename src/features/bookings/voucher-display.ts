@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next";
-import type { VoucherDiscount } from "../../types/api";
+import type { Booking, Payment, VoucherDiscount } from "../../types/api";
 import { formatVND } from "../../utils/format";
 
 export function voucherLabel(price: VoucherDiscount, t: TFunction): string {
@@ -20,4 +20,10 @@ export function discountLines(price: VoucherDiscount & { discount: number }, t: 
 
 export function isCoveredByVoucher(booking: (VoucherDiscount & { total: number }) | null) {
   return Boolean(booking?.voucher_type && Number(booking.total) === 0);
+}
+
+export function checkoutBalance(booking: Booking, payments: Payment[]) {
+  const paid = payments.reduce((total, payment) =>
+    payment.status === "SUCCESS" ? total + Number(payment.amount) : total, 0);
+  return Math.max(0, Math.round((Number(booking.total) - paid - Number(booking.checkout_prepaid_credit ?? 0)) * 100) / 100);
 }

@@ -10,7 +10,15 @@ type MoneyInputProps = Omit<
   allowEmpty?: boolean;
 };
 
-const formatMoney = (num: number) => new Intl.NumberFormat("vi-VN").format(num);
+const currencyFormatter = new Intl.NumberFormat("vi-VN");
+
+function caretAfterDigits(text: string, count: number) {
+  if (count === 0) return 0;
+  for (let index = 0; index < text.length; index++) {
+    if (/\d/.test(text[index]) && --count === 0) return index + 1;
+  }
+  return text.length;
+}
 
 /**
  * Text input that automatically formats numeric values as Vietnamese currency (e.g. 250.000)
@@ -34,15 +42,22 @@ export function MoneyInput({
   const displayValue =
     allowEmpty && (value === "" || value === null || value === undefined || numericValue === 0)
       ? ""
-      : formatMoney(numericValue);
+      : currencyFormatter.format(numericValue);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const digits = e.target.value.replace(/\D/g, "");
-    if (!digits) {
-      onChange(0);
-      return;
+    const input = e.currentTarget;
+    const raw = input.value;
+    const caret = input.selectionStart ?? raw.length;
+    const precedingDigits = raw.slice(0, caret).replace(/\D/g, "").length;
+    const amount = Number(raw.replace(/\D/g, ""));
+    const accepted = Number.isSafeInteger(amount) && !/[-−]/.test(raw);
+    const formatted = accepted ? (allowEmpty && amount === 0 ? "" : currencyFormatter.format(amount)) : displayValue;
+    if (raw !== formatted) {
+      input.value = formatted;
+      const nextCaret = caretAfterDigits(formatted, precedingDigits);
+      input.setSelectionRange(nextCaret, nextCaret);
     }
-    onChange(Number(digits));
+    if (accepted) onChange(amount);
   };
 
   return (
@@ -56,7 +71,7 @@ export function MoneyInput({
         placeholder={placeholder}
         onChange={handleChange}
       />
-      {currency && <span className="money-input-suffix">{currency}</span>}
+      {currency && <span aria-hidden="true" className="money-input-suffix">{currency}</span>}
     </div>
   );
 }

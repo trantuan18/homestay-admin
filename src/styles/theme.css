@@ -1,4 +1,5 @@
 :root {
+  scrollbar-gutter: stable;
   --color-primary: #d8ff3e;
   --color-primary-strong: #b9e600;
   --color-primary-text: #4d6b00;

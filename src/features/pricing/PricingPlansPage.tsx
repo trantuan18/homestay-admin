@@ -444,23 +444,10 @@ export function PricingPlansPage() {
               {t("common.cancel", "Hủy")}
             </button>
             <button
-              type="button"
+              type="submit"
+              form="pricing-plan-form"
               className="primary"
               disabled={saveMutation.isPending}
-              onClick={() => {
-                const form = document.getElementById("pricing-plan-form") as HTMLFormElement;
-                if (form) {
-                  if (!form.checkValidity()) {
-                    form.reportValidity();
-                    return;
-                  }
-                  if (!formData.name?.trim()) {
-                    toast.error("Vui lòng nhập tên bảng giá");
-                    return;
-                  }
-                  saveMutation.mutate(formData);
-                }
-              }}
             >
               {saveMutation.isPending ? t("common.loading", "Đang lưu...") : t("common.save", "Lưu bảng giá")}
             </button>
@@ -472,6 +459,7 @@ export function PricingPlansPage() {
           className="form-grid"
           onSubmit={(e) => {
             e.preventDefault();
+            if (saveMutation.isPending) return;
             if (!formData.name?.trim()) {
               toast.error("Vui lòng nhập tên bảng giá");
               return;

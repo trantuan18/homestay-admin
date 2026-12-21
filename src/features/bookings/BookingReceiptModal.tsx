@@ -1,9 +1,12 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useModalDismiss } from "../../components/ui/use-modal-dismiss";
 import { Printer, X, CheckCircle2, Clock, QrCode, Copy, Check, ShieldCheck, Building2 } from "lucide-react";
 import type { Booking } from "../../types/api";
 import { formatVND } from "../../utils/format";
 import { useTranslation } from "react-i18next";
-import { discountLines, isCoveredByVoucher } from "./voucher-display";
+import { checkoutBalance, discountLines, isCoveredByVoucher } from "./voucher-display";
+import { paymentsApi } from "../dashboard/api";
 
 interface Props {
   booking: Booking | null;
@@ -14,19 +17,13 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
   const { t } = useTranslation();
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!booking) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = prev;
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [booking, onClose]);
+  useModalDismiss(Boolean(booking), onClose);
+  const hasCheckoutSurcharge = Number(booking?.checkout_surcharge) > 0;
+  const history = useQuery({
+    queryKey: ["admin-payment-history", booking?.id],
+    queryFn: () => paymentsApi.list(booking!.id),
+    enabled: Boolean(booking && hasCheckoutSurcharge && booking.payment_status !== "PAID"),
+  });
 
   if (!booking) return null;
 
@@ -55,7 +52,9 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
   const bankName = "BIDV - PGD Vân Phong (Ngân hàng TMCP Đầu tư và Phát triển Việt Nam)";
   const accountHolder = "NGUYEN HOA DIEU LINH";
   const transferContent = booking.booking_code;
-  const vietQrUrl = `https://img.vietqr.io/image/970418-${accountNumber}-qr_only.png?amount=${booking.total}&addInfo=${encodeURIComponent(transferContent)}&accountName=${encodeURIComponent(accountHolder)}`;
+  const transferAmount = hasCheckoutSurcharge
+    ? (history.data ? checkoutBalance(booking, history.data.data) : 0) : booking.total;
+  const vietQrUrl = `https://img.vietqr.io/image/970418-${accountNumber}-qr_only.png?amount=${transferAmount}&addInfo=${encodeURIComponent(transferContent)}&accountName=${encodeURIComponent(accountHolder)}`;
 
   const handlePrint = () => {
     window.print();
@@ -245,7 +244,8 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
           </div>
 
           {/* 2. HERO SECTION: QR CODE PAYMENT CENTER */}
-          {isCoveredByVoucher(booking) ? <p>{t("voucher.covered")}</p> : <div
+          {isCoveredByVoucher(booking) ? <p>{t("voucher.covered")}</p> : hasCheckoutSurcharge && transferAmount <= 0 ?
+            <p>{history.isFetching ? t("common.loading") : t("bookings.checkoutBalanceUnavailable")}</p> : <div
             style={{
               background: "var(--color-surface-2)",
               border: "1.5px solid var(--color-border)",
@@ -407,7 +407,7 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
                       SỐ TIỀN CẦN THANH TOÁN
                     </div>
                     <div style={{ fontSize: "24px", fontWeight: 900, color: "var(--color-primary-text)", letterSpacing: "-0.5px" }}>
-                      {formatVND(booking.total)}
+                      {formatVND(transferAmount)}
                     </div>
                   </div>
                   {isPaid ? (
@@ -620,6 +620,14 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
                   </tr>
                 ))}
 
+                {Number(booking.checkout_surcharge) > 0 && (
+                  <tr style={{ borderBottom: "1px solid var(--color-border)" }}>
+                    <td colSpan={2} style={{ padding: "10px 14px" }}><b>{t("bookings.checkoutSurcharge")}</b></td>
+                    <td style={{ padding: "10px 14px", textAlign: "right", fontWeight: 700 }}>
+                      +{formatVND(booking.checkout_surcharge)}
+                    </td>
+                  </tr>
+                )}
                 {Number(booking.tax) > 0 && (
                   <tr style={{ borderBottom: "1px solid var(--color-border)" }}>
                     <td style={{ padding: "10px 14px" }}><b>Thuế GTGT / Phí dịch vụ</b></td>

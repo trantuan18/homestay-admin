@@ -66,6 +66,19 @@ export const roomsApi = {
       (await http.get<Paginated<Room>>("/api/admin/rooms", { params })).data,
     ),
 };
+type BookingWrite = {
+  user_id?: string;
+  room_id: string;
+  start_at: string;
+  end_at: string;
+  guest_count: number;
+  guest_name?: string;
+  guest_phone?: string;
+  guest_email?: string;
+  notes?: string;
+  voucher?: import("../../types/api").BookingVoucher;
+};
+
 export const bookingsApi = {
   list: async (
     params: {
@@ -87,18 +100,13 @@ export const bookingsApi = {
       (await http.get<Paginated<Booking>>("/api/admin/bookings", { params }))
         .data,
     ),
-  create: async (payload: {
-    user_id?: string;
-    room_id: string;
-    start_at: string;
-    end_at: string;
-    guest_count: number;
-    guest_name?: string;
-    guest_phone?: string;
-    guest_email?: string;
-    notes?: string;
-    voucher?: import("../../types/api").BookingVoucher;
-  }) => (await http.post(payload.voucher ? "/api/admin/bookings/with-voucher" : "/api/admin/bookings", payload)).data,
+  create: async (payload: BookingWrite) => (await http.post(payload.voucher ? "/api/admin/bookings/with-voucher" : "/api/admin/bookings", payload)).data,
+  edit: async (id: string, updated_at: string, payload: BookingWrite) =>
+    (await http.put<{ success: boolean; data: Booking }>(`/api/admin/bookings/${id}/details`, {
+      ...payload, updated_at, voucher: payload.voucher ?? null,
+      guest_name: payload.guest_name ?? null, guest_phone: payload.guest_phone ?? null,
+      guest_email: payload.guest_email ?? null, notes: payload.notes ?? null,
+    })).data,
   calculatePrice: async (params: {
     room_id: string;
     start_at: string;
@@ -106,7 +114,7 @@ export const bookingsApi = {
     guest_count?: number;
     voucher_type?: import("../../types/api").VoucherType;
     voucher_value?: number;
-  }) =>
+  }, signal?: AbortSignal) =>
     (
       await http.get<{
         success: boolean;
@@ -128,7 +136,7 @@ export const bookingsApi = {
           pricing_rule_id?: string | null;
           pricing_rule_name?: string | null;
         };
-      }>("/api/admin/bookings/price", { params })
+      }>("/api/admin/bookings/price", { params, signal })
     ).data,
   updateStatus: async (
     id: string,
@@ -141,34 +149,35 @@ export const bookingsApi = {
       | "NO_SHOW"
       | "CHECKED_OUT",
     reason = "Admin status update",
+    checkout_surcharge?: number,
   ) => {
     const attempts = [
       {
         method: "patch",
         url: `/api/admin/bookings/${id}/status`,
-        data: { status, reason },
+        data: { status, reason, checkout_surcharge },
       },
       {
         method: "patch",
         url: `/api/admin/bookings/${id}`,
-        data: { status, reason },
+        data: { status, reason, checkout_surcharge },
       },
       {
         method: "put",
         url: `/api/admin/bookings/${id}/status`,
-        data: { status, reason },
+        data: { status, reason, checkout_surcharge },
       },
       {
         method: "put",
         url: `/api/admin/bookings/${id}`,
-        data: { status, reason },
+        data: { status, reason, checkout_surcharge },
       },
     ] as const;
 
     let lastError: unknown;
     for (const attempt of attempts) {
       try {
-        const response = await http.request({
+        const response = await http.request<{ success: boolean; data: Booking }>({
           method: attempt.method,
           url: attempt.url,
           data: attempt.data,

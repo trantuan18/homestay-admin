@@ -16,6 +16,7 @@ import { BookingReceiptModal } from "../bookings/BookingReceiptModal";
 import { matchesBookingSearch } from "../bookings/booking-search";
 import { canChangeCleaningStatus } from "../bookings/cleaning-status";
 import { discountLines, isCoveredByVoucher, voucherLabel } from "../bookings/voucher-display";
+import { CheckoutModal } from "../bookings/CheckoutModal";
 import type { Booking } from "../../types/api";
 
 const money = (n: number) =>
@@ -51,6 +52,7 @@ export function DashboardPage({ calendarOnly = false }: { calendarOnly?: boolean
   const [search, setSearch] = useState("");
   const [hiddenRoomIds, setHiddenRoomIds] = useState<string[]>([]);
   const [detailBooking, setDetailBooking] = useState<Booking | null>(null);
+  const [checkoutTarget, setCheckoutTarget] = useState<Booking | null>(null);
   const [receiptBooking, setReceiptBooking] = useState<Booking | null>(null);
   const [partialPayTarget, setPartialPayTarget] = useState<{
     booking: Booking;
@@ -165,18 +167,22 @@ export function DashboardPage({ calendarOnly = false }: { calendarOnly?: boolean
       id,
       next,
       reason,
+      surcharge,
     }: {
       id: string;
       next: Parameters<typeof bookingsApi.updateStatus>[1];
       reason?: string;
-    }) => bookingsApi.updateStatus(id, next, reason ?? getStatusReason(next)),
-    onSuccess: (_, variables) => {
+      surcharge?: number;
+    }) => bookingsApi.updateStatus(id, next, reason ?? getStatusReason(next), surcharge),
+    onSuccess: (response, variables) => {
+      if (variables.next === "CHECKED_OUT") setCheckoutTarget(null);
+      qc.invalidateQueries({ queryKey: ["admin-payments-bookings"] });
       qc.invalidateQueries({ queryKey: ["admin-booking-chart"] });
       qc.invalidateQueries({ queryKey: ["admin-dashboard"] });
       qc.invalidateQueries({ queryKey: ["admin-bookings"] });
       setDetailBooking((current) =>
         current && current.id === variables.id
-          ? { ...current, status: variables.next }
+          ? { ...current, ...response.data, status: variables.next }
           : current,
       );
       toast.success(t("bookings.statusSaved", "Đã cập nhật trạng thái đơn"));
@@ -184,6 +190,11 @@ export function DashboardPage({ calendarOnly = false }: { calendarOnly?: boolean
     onError: (error) =>
       toast.error(`${t("bookings.statusError", "Lỗi cập nhật trạng thái:")} ${apiError(error)}`),
   });
+  const changeStatus = (booking: Booking, next: Parameters<typeof bookingsApi.updateStatus>[1]) => {
+    if (booking.status === next) return;
+    if (next === "CHECKED_OUT") setCheckoutTarget(booking);
+    else updateStatus.mutate({ id: booking.id, next });
+  };
 
   const updatePaymentStatus = useMutation({
     mutationFn: async ({
@@ -683,10 +694,7 @@ export function DashboardPage({ calendarOnly = false }: { calendarOnly?: boolean
                     disabled={updateStatus.isPending}
                     className="status-inline-select"
                     onChange={(event) =>
-                      updateStatus.mutate({
-                        id: detailBooking.id,
-                        next: event.target.value as Parameters<typeof bookingsApi.updateStatus>[1],
-                      })
+                      changeStatus(detailBooking, event.target.value as Booking["status"])
                     }
                   >
                     {[
@@ -909,6 +917,11 @@ export function DashboardPage({ calendarOnly = false }: { calendarOnly?: boolean
                 </div>
               ))}
 
+              {Number(detailBooking.checkout_surcharge) > 0 && (
+                <div className="price-breakdown-item">
+                  <span>{t("bookings.checkoutSurcharge")}</span><span>+{money(Number(detailBooking.checkout_surcharge))}</span>
+                </div>
+              )}
               {Number(detailBooking.tax) > 0 && (
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.85rem", marginBottom: "4px" }}>
                   <span>• Thuế / Phí dịch vụ:</span>
@@ -997,6 +1010,14 @@ export function DashboardPage({ calendarOnly = false }: { calendarOnly?: boolean
         )}
       </Modal>
 
+      {checkoutTarget && (
+        <CheckoutModal booking={checkoutTarget} busy={updateStatus.isPending}
+          onClose={() => setCheckoutTarget(null)}
+          onConfirm={(surcharge) => updateStatus.mutate({
+            id: checkoutTarget.id, next: "CHECKED_OUT", surcharge,
+          })}
+        />
+      )}
       {receiptBooking && (
         <BookingReceiptModal
           booking={receiptBooking}

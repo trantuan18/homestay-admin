@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
-import { Plus, Eye, FileText, CheckCircle2, AlertCircle } from "lucide-react";
+import { Plus, Eye, FileText, CheckCircle2, AlertCircle, Pencil } from "lucide-react";
 import DatePicker from "react-datepicker";
+import { format, isValid, parse } from "date-fns";
 import "react-datepicker/dist/react-datepicker.css";
 import { BookingReceiptModal } from "./BookingReceiptModal";
+import { CheckoutModal } from "./CheckoutModal";
 import { matchesBookingSearch } from "./booking-search";
 import { canChangeCleaningStatus } from "./cleaning-status";
 import { discountLines, isCoveredByVoucher, voucherLabel } from "./voucher-display";
@@ -41,6 +43,11 @@ const parseDateTimeInput = (value: string) => {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
 };
+const pickerFormat = "dd/MM/yyyy HH:mm";
+const isCompletePickerDate = (value: string) => {
+  const date = parse(value, pickerFormat, new Date());
+  return isValid(date) && format(date, pickerFormat) === value;
+};
 const getDefaultBookingForm = () => {
   const start = new Date();
   start.setHours(start.getHours() + 1, 0, 0, 0);
@@ -49,7 +56,7 @@ const getDefaultBookingForm = () => {
     room_id: null as string | null,
     start_at: toDateTimeInput(start),
     end_at: "",
-    guest_count: 1,
+    guest_count: "1",
     guest_name: "",
     guest_phone: "",
     guest_email: "",
@@ -88,7 +95,8 @@ export function BookingsPage() {
   const [from, setFrom] = useState(getTodayStr);
   const [to, setTo] = useState(getTomorrowStr);
   const [searchParams, setSearchParams] = useSearchParams();
-  const createOpen = searchParams.get("create") === "1";
+  const [editing, setEditing] = useState<Booking | null>(null);
+  const createOpen = searchParams.get("create") === "1" || editing !== null;
   const setCreateOpen = (open: boolean) => {
     const next = new URLSearchParams(searchParams);
     if (open) next.set("create", "1");
@@ -96,12 +104,14 @@ export function BookingsPage() {
     setSearchParams(next, { replace: true });
   };
   const [detailBooking, setDetailBooking] = useState<Booking | null>(null);
+  const [checkoutTarget, setCheckoutTarget] = useState<Booking | null>(null);
   const [receiptBooking, setReceiptBooking] = useState<Booking | null>(null);
   const [partialPayTarget, setPartialPayTarget] = useState<{
     booking: Booking;
     amount: number;
   } | null>(null);
   const [bookingDraft, setBookingForm] = useState(getDefaultBookingForm);
+  const [invalidDates, setInvalidDates] = useState<{ start: string | null; end: string | null }>({ start: null, end: null });
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -144,18 +154,22 @@ export function BookingsPage() {
       id,
       next,
       reason,
+      surcharge,
     }: {
       id: string;
       next: Parameters<typeof bookingsApi.updateStatus>[1];
       reason?: string;
-    }) => bookingsApi.updateStatus(id, next, reason ?? getStatusReason(next)),
-    onSuccess: (_, variables) => {
+      surcharge?: number;
+    }) => bookingsApi.updateStatus(id, next, reason ?? getStatusReason(next), surcharge),
+    onSuccess: (response, variables) => {
+      if (variables.next === "CHECKED_OUT") setCheckoutTarget(null);
+      qc.invalidateQueries({ queryKey: ["admin-payments-bookings"] });
       qc.invalidateQueries({ queryKey: ["admin-bookings"] });
       qc.invalidateQueries({ queryKey: ["admin-booking-chart"] });
       qc.invalidateQueries({ queryKey: ["admin-dashboard"] });
       setDetailBooking((current) =>
         current && current.id === variables.id
-          ? { ...current, status: variables.next }
+          ? { ...current, ...response.data, status: variables.next }
           : current,
       );
       toast.success(t("bookings.statusSaved"));
@@ -163,6 +177,11 @@ export function BookingsPage() {
     onError: (error) =>
       toast.error(`${t("bookings.statusError")} ${apiError(error)}`),
   });
+  const changeStatus = (booking: Booking, next: Parameters<typeof bookingsApi.updateStatus>[1]) => {
+    if (booking.status === next) return;
+    if (next === "CHECKED_OUT") setCheckoutTarget(booking);
+    else updateStatus.mutate({ id: booking.id, next });
+  };
 
   const updatePaymentStatus = useMutation({
     mutationFn: async ({
@@ -260,13 +279,30 @@ export function BookingsPage() {
 
   const activeProperties = properties.data?.data.filter((p) => p.status === "ACTIVE");
   const propertyId = bookingDraft.property_id || activeProperties?.[0]?.id || "";
+  const pricingLocked = editing !== null && (
+    !["PENDING", "CONFIRMED"].includes(editing.status) || Number(editing.checkout_surcharge || 0) > 0 ||
+    (editing.payment_status !== "UNPAID" && !isCoveredByVoucher(editing))
+  );
   const availableRooms =
     allRooms.data?.data.filter((room) => room.property_id === propertyId) || [];
   const selectedRoom = availableRooms.find((room) => room.id === bookingDraft.room_id);
   const bookingForm = {
     ...bookingDraft,
     property_id: propertyId,
-    room_id: bookingDraft.room_id === "" ? "" : selectedRoom?.id ?? availableRooms[0]?.id ?? "",
+    room_id: editing && bookingDraft.room_id === editing.room_id ? editing.room_id :
+      bookingDraft.room_id === "" ? "" : selectedRoom?.id ?? availableRooms[0]?.id ?? "",
+  };
+  const editBooking = (booking: Booking) => {
+    setEditing(booking);
+    setInvalidDates({ start: null, end: null });
+    setBookingForm({
+      property_id: booking.property_id, room_id: booking.room_id,
+      start_at: toDateTimeInput(new Date(booking.start_at)), end_at: toDateTimeInput(new Date(booking.end_at)),
+      guest_count: String(booking.guest_count), guest_name: booking.guest_name ?? "",
+      guest_phone: booking.guest_phone ?? "", guest_email: booking.guest_email ?? "",
+      notes: booking.notes ?? "", voucher_type: booking.voucher_type ?? "",
+      voucher_value: booking.voucher_value == null ? "" : String(booking.voucher_value),
+    });
   };
 
   const selectedProperty = properties.data?.data.find(
@@ -274,10 +310,12 @@ export function BookingsPage() {
   );
   const startDate = parseDateTimeInput(bookingForm.start_at);
   const endDate = parseDateTimeInput(bookingForm.end_at);
-  const voucherValue = Number(bookingForm.voucher_value);
+  const guestCount = Number(bookingForm.guest_count);
+  const normalizedVoucherValue = bookingForm.voucher_value.replace(",", ".");
+  const voucherValue = Number(normalizedVoucherValue);
   const voucherValid = !bookingForm.voucher_type || (voucherValue > 0 && (
     bookingForm.voucher_type === "PERCENT"
-      ? voucherValue <= 100 && /^\d+(?:\.\d{1,2})?$/.test(bookingForm.voucher_value)
+      ? voucherValue <= 100 && /^\d+(?:\.\d{1,2})?$/.test(normalizedVoucherValue)
       : Number.isSafeInteger(voucherValue) && voucherValue <= 9_999_999_999
   ));
   const voucher = bookingForm.voucher_type && voucherValid
@@ -290,60 +328,88 @@ export function BookingsPage() {
     Boolean(bookingForm.end_at) &&
     Boolean(startDate) &&
     Boolean(endDate) &&
+    !invalidDates.start && !invalidDates.end &&
     startDate! < endDate! &&
-    bookingForm.guest_count > 0;
+    Number.isSafeInteger(guestCount) && guestCount > 0;
+
+  const originalStart = editing ? toDateTimeInput(new Date(editing.start_at)) : null;
+  const originalEnd = editing ? toDateTimeInput(new Date(editing.end_at)) : null;
+  const keepSavedPrice = editing && bookingForm.room_id === editing.room_id &&
+    bookingForm.start_at === originalStart && bookingForm.end_at === originalEnd && guestCount === editing.guest_count &&
+    (bookingForm.voucher_type || null) === (editing.voucher_type ?? null) && voucherValue === Number(editing.voucher_value ?? 0);
+  const quote = canCalculatePrice && voucherValid && !keepSavedPrice ? JSON.stringify({
+    room_id: bookingForm.room_id,
+    start_at: new Date(bookingForm.start_at).toISOString(),
+    end_at: new Date(bookingForm.end_at).toISOString(),
+    guest_count: guestCount,
+    voucher_type: voucher?.type,
+    voucher_value: voucher?.value,
+  }) : null;
+
+  const [settledQuote, setSettledQuote] = useState<typeof quote>(null);
+  useEffect(() => {
+    if (!createOpen || !quote) return;
+    const timer = window.setTimeout(() => setSettledQuote(quote), 250);
+    return () => window.clearTimeout(timer);
+  }, [createOpen, quote]);
+  const quoteIsCurrent = quote !== null && quote === settledQuote;
 
   const priceEstimate = useQuery({
-    queryKey: [
-      "booking-price-estimate",
-      bookingForm.room_id,
-      bookingForm.start_at,
-      bookingForm.end_at,
-      bookingForm.guest_count,
-      voucher?.type,
-      voucher?.value,
-    ],
-    queryFn: () =>
-      bookingsApi.calculatePrice({
-        room_id: bookingForm.room_id,
-        start_at: new Date(bookingForm.start_at).toISOString(),
-        end_at: new Date(bookingForm.end_at).toISOString(),
-        guest_count: bookingForm.guest_count,
-        voucher_type: voucher?.type,
-        voucher_value: voucher?.value,
-      }),
-    enabled: createOpen && canCalculatePrice && voucherValid,
+    queryKey: ["booking-price-estimate", settledQuote],
+    queryFn: ({ signal }) => bookingsApi.calculatePrice(JSON.parse(settledQuote!), signal),
+    enabled: createOpen && quoteIsCurrent,
+    placeholderData: keepPreviousData,
     staleTime: 10_000,
   });
-  const voucherConfirmed = !voucher || (
+  const voucherConfirmed = keepSavedPrice || !voucher || (
+    quoteIsCurrent && !priceEstimate.isPlaceholderData && !priceEstimate.isError &&
     priceEstimate.data?.data?.voucher_type === voucher.type &&
     Number(priceEstimate.data.data.voucher_value) === voucher.value &&
     priceEstimate.data.data.voucher_amount != null
   );
+  const estimate = bookingForm.end_at && !keepSavedPrice ? priceEstimate.data?.data : undefined;
+  const updatingQuote = Boolean(quote && (!quoteIsCurrent || priceEstimate.isFetching || priceEstimate.isPlaceholderData));
+  const estimateNotice = !voucherValid ? t("voucher.invalid") :
+    invalidDates.start || invalidDates.end ? t("bookings.dateFormatHint") :
+    !canCalculatePrice ? t("bookings.quoteNeedsDetails") :
+    updatingQuote ? t("bookings.quoteUpdating") :
+    priceEstimate.isError ? `${t("bookings.quoteFailed")} (${apiError(priceEstimate.error)})` :
+    !voucherConfirmed ? t("voucher.unconfirmed") : "";
 
   const createBooking = useMutation({
     mutationFn: () => {
-      return bookingsApi.create({
+      const payload = {
         room_id: bookingForm.room_id,
-        start_at: new Date(bookingForm.start_at).toISOString(),
-        end_at: new Date(bookingForm.end_at).toISOString(),
-        guest_count: bookingForm.guest_count,
-        guest_name: bookingForm.guest_name || undefined,
-        guest_phone: bookingForm.guest_phone || undefined,
-        guest_email: bookingForm.guest_email || undefined,
+        start_at: new Date(editing && bookingForm.start_at === originalStart ? editing.start_at : bookingForm.start_at).toISOString(),
+        end_at: new Date(editing && bookingForm.end_at === originalEnd ? editing.end_at : bookingForm.end_at).toISOString(),
+        guest_count: guestCount,
+        guest_name: bookingForm.guest_name.trim() || undefined,
+        guest_phone: bookingForm.guest_phone.trim() || undefined,
+        guest_email: bookingForm.guest_email.trim() || undefined,
         notes: bookingForm.notes || undefined,
         voucher,
-      });
+      };
+      if (editing) {
+        if (!editing.updated_at) throw new Error(t("bookings.editReload"));
+        return bookingsApi.edit(editing.id, editing.updated_at, payload);
+      }
+      return bookingsApi.create(payload);
     },
     onSuccess: (response) => {
       qc.invalidateQueries({ queryKey: ["admin-bookings"] });
       qc.invalidateQueries({ queryKey: ["admin-payments-bookings"] });
       qc.invalidateQueries({ queryKey: ["admin-booking-chart"] });
       qc.invalidateQueries({ queryKey: ["admin-dashboard"] });
+      if (editing) {
+        setDetailBooking((current) => current?.id === editing.id ? { ...current, ...response.data } : current);
+        toast.success(t("bookings.editSaved"));
+      }
+      setEditing(null);
       setCreateOpen(false);
       setBookingForm(getDefaultBookingForm());
+      setInvalidDates({ start: null, end: null });
       const total = response?.data?.total;
-      toast.success(
+      if (!editing) toast.success(
         typeof total === "number"
           ? t("bookings.createdWithTotal", {
               amount: new Intl.NumberFormat("vi-VN").format(total),
@@ -352,14 +418,24 @@ export function BookingsPage() {
       );
     },
     onError: (error) =>
-      toast.error(`${t("bookings.createError")} ${apiError(error)}`),
+      toast.error(`${t(editing ? "bookings.editError" : "bookings.createError")} ${apiError(error)}`),
   });
+  const closeBookingForm = () => {
+    if (createBooking.isPending) return;
+    if (editing) {
+      setEditing(null);
+      setBookingForm(getDefaultBookingForm());
+      setInvalidDates({ start: null, end: null });
+    }
+    setCreateOpen(false);
+  };
   const data = useMemo(
     () => (q.data?.data || []).filter((booking) => matchesBookingSearch(booking, search)),
     [q.data, search],
   );
   const submitBooking = (event: React.FormEvent) => {
     event.preventDefault();
+    if (createBooking.isPending) return;
 
     if (!bookingForm.property_id) {
       toast.error(t("bookings.propertyRequired", "Vui lòng chọn cơ sở lưu trú"));
@@ -371,13 +447,13 @@ export function BookingsPage() {
     }
 
     const startAt = new Date(bookingForm.start_at);
-    if (!bookingForm.start_at || Number.isNaN(startAt.getTime())) {
+    if (invalidDates.start || !bookingForm.start_at || Number.isNaN(startAt.getTime())) {
       toast.error(t("bookings.startAtRequired", "Vui lòng chọn thời gian nhận phòng hợp lệ"));
       return;
     }
 
     const endAt = new Date(bookingForm.end_at);
-    if (!bookingForm.end_at || Number.isNaN(endAt.getTime())) {
+    if (invalidDates.end || !bookingForm.end_at || Number.isNaN(endAt.getTime())) {
       toast.error(t("bookings.endAtRequired", "Vui lòng chọn thời gian trả phòng hợp lệ"));
       return;
     }
@@ -388,8 +464,8 @@ export function BookingsPage() {
     }
 
     if (
-      !Number.isInteger(bookingForm.guest_count) ||
-      bookingForm.guest_count <= 0
+      !Number.isSafeInteger(guestCount) ||
+      guestCount <= 0
     ) {
       toast.error(
         t("bookings.guestCountInvalid", "Số lượng khách phải là số nguyên lớn hơn 0"),
@@ -397,23 +473,24 @@ export function BookingsPage() {
       return;
     }
 
-    if (!bookingForm.guest_name.trim()) {
+    if (!bookingForm.guest_name.trim() && (!editing || editing.guest_name)) {
       toast.error(t("bookings.guestNameRequired", "Vui lòng nhập tên khách hàng"));
       return;
     }
 
     const phone = bookingForm.guest_phone.trim();
-    if (!phone) {
+    if (!phone && (!editing || editing.guest_phone)) {
       toast.error(t("bookings.guestPhoneRequired", "Vui lòng nhập số điện thoại khách hàng"));
       return;
     }
-    if (phone.replace(/\D/g, "").length < 8) {
-      toast.error(t("bookings.guestPhoneInvalid", "Số điện thoại không hợp lệ (tối thiểu 8 chữ số)"));
+    const digitCount = phone.replace(/\D/g, "").length;
+    if (phone && phone !== editing?.guest_phone && (!/^\+?[\d\s().-]+$/.test(phone) || digitCount < 8 || digitCount > 15)) {
+      toast.error(t("bookings.guestPhoneInvalid", "Số điện thoại phải có từ 8 đến 15 chữ số"));
       return;
     }
 
     const email = bookingForm.guest_email.trim();
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (email && email !== editing?.guest_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       toast.error(t("bookings.guestEmailInvalid", "Địa chỉ email không hợp lệ"));
       return;
     }
@@ -570,13 +647,7 @@ export function BookingsPage() {
                           disabled={updateStatus.isPending || isStatusTerminal(b.status)}
                           className="status-inline-select"
                           onChange={(event) =>
-                            updateStatus.mutate({
-                              id: b.id,
-                              next: event.target.value as Parameters<
-                                typeof bookingsApi.updateStatus
-                              >[1],
-                              reason: getStatusReason(event.target.value),
-                            })
+                            changeStatus(b, event.target.value as Booking["status"])
                           }
                         >
                           {getAvailableStatusOptions(b.status).map((value) => (
@@ -687,6 +758,14 @@ export function BookingsPage() {
                         </button>
                         <button
                           className="ghost icon-btn"
+                          onClick={() => editBooking(b)}
+                          title={t("bookings.editTitle")}
+                          aria-label={t("bookings.editTitle")}
+                        >
+                          <Pencil size={15} />
+                        </button>
+                        <button
+                          className="ghost icon-btn"
                           onClick={() => setReceiptBooking(b)}
                           title="Xuất biên lai"
                           style={{ color: "var(--color-primary-text)" }}
@@ -710,19 +789,19 @@ export function BookingsPage() {
       </div>
       <Modal
         open={createOpen}
-        onClose={() => setCreateOpen(false)}
-        title={t("bookings.createTitle")}
-        description={t("management.bookingsDesc")}
+        onClose={closeBookingForm}
+        title={t(editing ? "bookings.editTitle" : "bookings.createTitle")}
+        description={editing?.booking_code ?? t("management.bookingsDesc")}
         footer={
           <>
-            <button type="button" className="ghost" onClick={() => setCreateOpen(false)}>
+            <button type="button" className="ghost" onClick={closeBookingForm} disabled={createBooking.isPending}>
               {t("common.cancel")}
             </button>
             <button
               type="submit"
               className="primary"
               form="booking-create-form"
-              disabled={createBooking.isPending}
+              disabled={createBooking.isPending || Boolean(voucher && updatingQuote)}
             >
               {createBooking.isPending ? t("common.loading") : t("common.save")}
             </button>
@@ -745,10 +824,12 @@ export function BookingsPage() {
             noValidate
             onSubmit={submitBooking}
           >
+            {pricingLocked && <p className="span-2 muted">{t("bookings.editPricingLocked")}</p>}
             <label>
               <span>{t("form.property")}</span>
               <select
                 value={bookingForm.property_id}
+                disabled={pricingLocked}
                 onChange={(event) => {
                   setBookingForm({
                     ...bookingForm,
@@ -758,6 +839,8 @@ export function BookingsPage() {
                 }}
               >
                 <option value="">{t("form.selectProperty")}</option>
+                {editing && !activeProperties?.some((property) => property.id === editing.property_id) &&
+                  <option value={editing.property_id}>{editing.properties?.name ?? t("bookings.originalProperty")}</option>}
                 {activeProperties?.map((property) => (
                   <option key={property.id} value={property.id}>
                     {property.name}
@@ -769,7 +852,7 @@ export function BookingsPage() {
               <span>{t("table.room", "Phòng")}</span>
               <select
                 value={bookingForm.room_id}
-                disabled={!bookingForm.property_id || allRooms.isLoading}
+                disabled={pricingLocked || !bookingForm.property_id || allRooms.isLoading}
                 onChange={(event) =>
                   setBookingForm({
                     ...bookingForm,
@@ -778,6 +861,8 @@ export function BookingsPage() {
                 }
               >
                 <option value="">{t("bookings.selectRoom", "Chọn phòng")}</option>
+                {editing && propertyId === editing.property_id && !availableRooms.some((room) => room.id === editing.room_id) &&
+                  <option value={editing.room_id}>{editing.rooms?.name ?? t("bookings.originalRoom")}</option>}
                 {availableRooms.map((room) => (
                   <option key={room.id} value={room.id}>
                     {room.name}
@@ -789,19 +874,31 @@ export function BookingsPage() {
               <span>{t("bookings.startAt")}</span>
               <DatePicker
                 selected={startDate}
-                onChange={(date: Date | null) =>
+                disabled={pricingLocked}
+                value={invalidDates.start ?? undefined}
+                onChangeRaw={(event) => {
+                  if (event?.target instanceof HTMLInputElement) {
+                    const value = event.target.value;
+                    setInvalidDates((dates) => ({ ...dates, start: value && !isCompletePickerDate(value) ? value : null }));
+                  }
+                }}
+                onChange={(date: Date | null) => {
+                  setInvalidDates((dates) => ({ ...dates, start: null }));
                   setBookingForm({
                     ...bookingForm,
                     start_at: date ? toDateTimeInput(date) : "",
-                  })
-                }
+                  });
+                }}
                 selectsStart
                 startDate={startDate}
                 endDate={endDate}
                 maxDate={endDate ?? undefined}
                 showTimeSelect
                 timeIntervals={selectedProperty?.booking_interval_minutes || 60}
-                dateFormat="dd/MM/yyyy HH:mm"
+                dateFormat={pickerFormat}
+                strictParsing
+                autoComplete="off"
+                ariaInvalid={invalidDates.start === null ? undefined : "true"}
                 placeholderText={t("bookings.startAt")}
                 className="booking-datetime-picker"
                 isClearable
@@ -811,19 +908,31 @@ export function BookingsPage() {
               <span>{t("bookings.endAt")}</span>
               <DatePicker
                 selected={endDate}
-                onChange={(date: Date | null) =>
+                disabled={pricingLocked}
+                value={invalidDates.end ?? undefined}
+                onChangeRaw={(event) => {
+                  if (event?.target instanceof HTMLInputElement) {
+                    const value = event.target.value;
+                    setInvalidDates((dates) => ({ ...dates, end: value && !isCompletePickerDate(value) ? value : null }));
+                  }
+                }}
+                onChange={(date: Date | null) => {
+                  setInvalidDates((dates) => ({ ...dates, end: null }));
                   setBookingForm({
                     ...bookingForm,
                     end_at: date ? toDateTimeInput(date) : "",
-                  })
-                }
+                  });
+                }}
                 selectsEnd
                 startDate={startDate}
                 endDate={endDate}
                 minDate={startDate ?? undefined}
                 showTimeSelect
                 timeIntervals={selectedProperty?.booking_interval_minutes || 60}
-                dateFormat="dd/MM/yyyy HH:mm"
+                dateFormat={pickerFormat}
+                strictParsing
+                autoComplete="off"
+                ariaInvalid={invalidDates.end === null ? undefined : "true"}
                 placeholderText={t("bookings.endAt")}
                 className="booking-datetime-picker"
                 isClearable
@@ -834,11 +943,14 @@ export function BookingsPage() {
               <input
                 type="number"
                 min="1"
+                step="1"
+                inputMode="numeric"
                 value={bookingForm.guest_count}
+                disabled={pricingLocked}
                 onChange={(event) =>
                   setBookingForm({
                     ...bookingForm,
-                    guest_count: Math.max(1, Number(event.target.value) || 1),
+                    guest_count: event.target.value,
                   })
                 }
               />
@@ -847,6 +959,7 @@ export function BookingsPage() {
               <span>{t("form.name")} *</span>
               <input
                 placeholder="Nhập tên khách hàng"
+                autoComplete="off"
                 value={bookingForm.guest_name}
                 onChange={(event) =>
                   setBookingForm({
@@ -860,6 +973,8 @@ export function BookingsPage() {
               <span>{t("bookings.phone")} *</span>
               <input
                 type="tel"
+                autoComplete="off"
+                inputMode="tel"
                 placeholder="Nhập số điện thoại"
                 value={bookingForm.guest_phone}
                 onChange={(event) =>
@@ -874,6 +989,7 @@ export function BookingsPage() {
               <span>{t("table.email")}</span>
               <input
                 type="email"
+                autoComplete="off"
                 placeholder="Tùy chọn"
                 value={bookingForm.guest_email}
                 onChange={(event) =>
@@ -896,7 +1012,7 @@ export function BookingsPage() {
             </label>
             <label>
               <span>{t("voucher.title")}</span>
-              <select aria-label={t("voucher.title")} value={bookingForm.voucher_type} onChange={(event) =>
+              <select aria-label={t("voucher.title")} value={bookingForm.voucher_type} disabled={pricingLocked} onChange={(event) =>
                 setBookingForm({ ...bookingForm, voucher_type: event.target.value as VoucherType | "", voucher_value: "" })
               }>
                 <option value="">{t("voucher.none")}</option>
@@ -909,41 +1025,30 @@ export function BookingsPage() {
                 <span>{t(bookingForm.voucher_type === "PERCENT" ? "voucher.percentValue" : "voucher.fixedValue")}</span>
                 {bookingForm.voucher_type === "PERCENT" ? (
                   <input
-                    type="number" min="0.01" max="100" step="0.01" inputMode="decimal"
+                    type="text" inputMode="decimal"
+                    disabled={pricingLocked}
                     aria-label={t("voucher.percentValue")}
                     value={bookingForm.voucher_value} aria-invalid={!voucherValid}
                     onChange={(event) => setBookingForm({ ...bookingForm, voucher_value: event.target.value })}
                   />
                 ) : (
                   <MoneyInput allowEmpty value={bookingForm.voucher_value} aria-invalid={!voucherValid}
+                    disabled={pricingLocked}
                     aria-label={t("voucher.fixedValue")}
                     onChange={(amount) => setBookingForm({ ...bookingForm, voucher_value: amount ? String(amount) : "" })}
                   />
                 )}
               </label>
             )}
-            <div className="span-2 price-estimate-card">
-              {!voucherValid ? (
-                <div className="price-estimate-error">{t("voucher.invalid")}</div>
-              ) : !canCalculatePrice ? (
-                <div className="price-estimate-placeholder">
-                  <span>💡 Vui lòng chọn thời gian bắt đầu, kết thúc và số lượng khách để xem số tiền tạm tính</span>
-                </div>
-              ) : priceEstimate.isLoading ? (
-                <div className="price-estimate-loading">
-                  <span>Đang tính số tiền tạm tính theo bảng giá...</span>
-                </div>
-              ) : priceEstimate.isError ? (
-                <div className="price-estimate-error">
-                  <span>Không thể tính giá tạm tính ({apiError(priceEstimate.error)})</span>
-                </div>
-              ) : !voucherConfirmed ? (
-                <div className="price-estimate-error">{t("voucher.unconfirmed")}</div>
-              ) : priceEstimate.data?.data ? (
+            {keepSavedPrice && editing ? <div className="span-2 price-estimate-card">
+              {t("table.total")} <strong>{formatVND(editing.total)}</strong>
+            </div> : <div className="span-2 price-estimate-card" aria-busy={updatingQuote}>
+              <div className="price-estimate-notice muted" role="status">{estimateNotice}</div>
+              {estimate && (
                 (() => {
-                  const p = priceEstimate.data.data;
+                  const p = estimate;
                   const standardCount = p.standard_guest_count ?? 2;
-                  const extraCount = p.extra_guest_count ?? Math.max(0, bookingForm.guest_count - standardCount);
+                  const extraCount = p.extra_guest_count ?? Math.max(0, guestCount - standardCount);
                   const extraFee = p.extra_guest_fee ?? 0;
                   const roomPrice = p.room_price ?? p.subtotal;
 
@@ -1023,9 +1128,9 @@ export function BookingsPage() {
 
                       <div className="price-breakdown-total-row">
                         <div>
-                          <div className="price-total-label">Tổng cộng tạm tính:</div>
+                          <div className="price-total-label">{estimateNotice ? t("bookings.quotePrevious") : t("bookings.quoteCurrent")}</div>
                           <div className="price-total-sub">
-                            Thời gian: {Math.round((p.duration_minutes / 60) * 10) / 10} giờ ({p.duration_minutes} phút) · Tổng {bookingForm.guest_count} khách
+                            Thời gian: {Math.round((p.duration_minutes / 60) * 10) / 10} giờ ({p.duration_minutes} phút)
                           </div>
                         </div>
                         <div className="price-estimate-amount">
@@ -1035,8 +1140,8 @@ export function BookingsPage() {
                     </div>
                   );
                 })()
-              ) : null}
-            </div>
+              )}
+            </div>}
           </form>
         )}
       </Modal>
@@ -1102,13 +1207,7 @@ export function BookingsPage() {
                     disabled={updateStatus.isPending || isStatusTerminal(detailBooking.status)}
                     className="status-inline-select"
                     onChange={(event) =>
-                      updateStatus.mutate({
-                        id: detailBooking.id,
-                        next: event.target.value as Parameters<
-                          typeof bookingsApi.updateStatus
-                        >[1],
-                        reason: getStatusReason(event.target.value),
-                      })
+                      changeStatus(detailBooking, event.target.value as Booking["status"])
                     }
                   >
                     {getAvailableStatusOptions(detailBooking.status).map((value) => (
@@ -1341,6 +1440,11 @@ export function BookingsPage() {
                 </div>
               ))}
 
+              {Number(detailBooking.checkout_surcharge) > 0 && (
+                <div className="price-breakdown-item">
+                  <span>{t("bookings.checkoutSurcharge")}</span><span>+{formatVND(detailBooking.checkout_surcharge)}</span>
+                </div>
+              )}
               {Number(detailBooking.tax) > 0 && (
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.9rem", marginBottom: "4px" }}>
                   <span>• Thuế / Phí dịch vụ:</span>
@@ -1440,6 +1544,14 @@ export function BookingsPage() {
       </Modal>
 
       {/* BOOKING RECEIPT MODAL */}
+      {checkoutTarget && (
+        <CheckoutModal booking={checkoutTarget} busy={updateStatus.isPending}
+          onClose={() => setCheckoutTarget(null)}
+          onConfirm={(surcharge) => updateStatus.mutate({
+            id: checkoutTarget.id, next: "CHECKED_OUT", surcharge,
+          })}
+        />
+      )}
       {receiptBooking && (
         <BookingReceiptModal
           booking={receiptBooking}

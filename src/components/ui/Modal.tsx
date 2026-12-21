@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
-import { useEffect } from "react";
+import { useId } from "react";
 import { X } from "lucide-react";
+import { useModalDismiss } from "./use-modal-dismiss";
 
 type Props = {
   open: boolean;
@@ -19,20 +20,8 @@ export function Modal({
   children,
   footer,
 }: Props) {
-  // Lock body scroll and handle Escape key when modal is open
-  useEffect(() => {
-    if (!open) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = prev;
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open, onClose]);
+  const titleId = useId();
+  useModalDismiss(open, onClose);
 
   if (!open) return null;
   return (
@@ -47,14 +36,14 @@ export function Modal({
         className="modal"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="modal-title"
+        aria-labelledby={titleId}
       >
         <div className="modal-head">
           <div>
-            <h2 id="modal-title">{title}</h2>
+            <h2 id={titleId}>{title}</h2>
             {description && <p className="muted">{description}</p>}
           </div>
-          <button className="icon-btn" onClick={onClose} aria-label="Close">
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
             <X size={18} />
           </button>
         </div>

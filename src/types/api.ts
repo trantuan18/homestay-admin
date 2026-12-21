@@ -217,6 +217,9 @@ export interface Booking extends VoucherDiscount {
   discount: number;
   tax: number;
   total: number;
+  checkout_surcharge?: number;
+  checkout_prepaid_credit?: number;
+  updated_at?: string;
   currency: string;
   status: BookingStatus;
   payment_status: PaymentStatus;
