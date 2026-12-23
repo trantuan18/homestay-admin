@@ -15,6 +15,7 @@ import { discountLines, isCoveredByVoucher, voucherLabel } from "./voucher-displ
 import { formatVND } from "../../utils/format";
 import {
   bookingsApi,
+  pricingPlansApi,
   paymentsApi,
   propertiesApi,
   roomsApi,
@@ -53,6 +54,7 @@ const getDefaultBookingForm = () => {
   start.setHours(start.getHours() + 1, 0, 0, 0);
   return {
     property_id: "",
+    pricing_plan_id: "",
     room_id: null as string | null,
     start_at: toDateTimeInput(start),
     end_at: "",
@@ -266,6 +268,11 @@ export function BookingsPage() {
     queryFn: () => propertiesApi.list({ offset: 0, limit: 100, status: "ACTIVE" }),
     staleTime: 60_000,
   });
+  const pricingPlans = useQuery({
+    queryKey: ["admin-pricing-plans"],
+    queryFn: pricingPlansApi.list,
+    enabled: createOpen,
+  });
   const allRooms = useQuery({
     queryKey: ["admin-all-rooms-for-booking"],
     queryFn: () =>
@@ -297,6 +304,7 @@ export function BookingsPage() {
     setInvalidDates({ start: null, end: null });
     setBookingForm({
       property_id: booking.property_id, room_id: booking.room_id,
+      pricing_plan_id: booking.pricing_plan_id ?? "",
       start_at: toDateTimeInput(new Date(booking.start_at)), end_at: toDateTimeInput(new Date(booking.end_at)),
       guest_count: String(booking.guest_count), guest_name: booking.guest_name ?? "",
       guest_phone: booking.guest_phone ?? "", guest_email: booking.guest_email ?? "",
@@ -324,6 +332,7 @@ export function BookingsPage() {
 
   const canCalculatePrice =
     Boolean(bookingForm.room_id) &&
+    (editing !== null || Boolean(bookingForm.pricing_plan_id)) &&
     Boolean(bookingForm.start_at) &&
     Boolean(bookingForm.end_at) &&
     Boolean(startDate) &&
@@ -339,6 +348,7 @@ export function BookingsPage() {
     (bookingForm.voucher_type || null) === (editing.voucher_type ?? null) && voucherValue === Number(editing.voucher_value ?? 0);
   const quote = canCalculatePrice && voucherValid && !keepSavedPrice ? JSON.stringify({
     room_id: bookingForm.room_id,
+    pricing_plan_id: bookingForm.pricing_plan_id || undefined,
     start_at: new Date(bookingForm.start_at).toISOString(),
     end_at: new Date(bookingForm.end_at).toISOString(),
     guest_count: guestCount,
@@ -369,7 +379,10 @@ export function BookingsPage() {
   );
   const estimate = bookingForm.end_at && !keepSavedPrice ? priceEstimate.data?.data : undefined;
   const updatingQuote = Boolean(quote && (!quoteIsCurrent || priceEstimate.isFetching || priceEstimate.isPlaceholderData));
+  const selectedPriceReady = editing !== null ||
+    (quoteIsCurrent && !updatingQuote && !priceEstimate.isError && Boolean(priceEstimate.data?.data));
   const estimateNotice = !voucherValid ? t("voucher.invalid") :
+    !editing && !bookingForm.pricing_plan_id ? t("bookings.choosePricingPlan") :
     invalidDates.start || invalidDates.end ? t("bookings.dateFormatHint") :
     !canCalculatePrice ? t("bookings.quoteNeedsDetails") :
     updatingQuote ? t("bookings.quoteUpdating") :
@@ -380,6 +393,7 @@ export function BookingsPage() {
     mutationFn: () => {
       const payload = {
         room_id: bookingForm.room_id,
+        pricing_plan_id: bookingForm.pricing_plan_id || undefined,
         start_at: new Date(editing && bookingForm.start_at === originalStart ? editing.start_at : bookingForm.start_at).toISOString(),
         end_at: new Date(editing && bookingForm.end_at === originalEnd ? editing.end_at : bookingForm.end_at).toISOString(),
         guest_count: guestCount,
@@ -422,6 +436,11 @@ export function BookingsPage() {
   });
   const closeBookingForm = () => {
     if (createBooking.isPending) return;
+
+    if (!editing && !bookingForm.pricing_plan_id) {
+      toast.error(t("bookings.choosePricingPlan"));
+      return;
+    }
     if (editing) {
       setEditing(null);
       setBookingForm(getDefaultBookingForm());
@@ -497,6 +516,10 @@ export function BookingsPage() {
 
     if (!keepSavedPrice && quoteIsCurrent && priceEstimate.isError) {
       toast.error(apiError(priceEstimate.error));
+      return;
+    }
+    if (!selectedPriceReady) {
+      toast.error(t("bookings.quoteUpdating"));
       return;
     }
     if (!voucherValid || !voucherConfirmed) {
@@ -805,7 +828,7 @@ export function BookingsPage() {
               type="submit"
               className="primary"
               form="booking-create-form"
-              disabled={createBooking.isPending || Boolean(voucher && updatingQuote)}
+              disabled={createBooking.isPending || Boolean(voucher && updatingQuote) || !selectedPriceReady}
             >
               {createBooking.isPending ? t("common.loading") : t("common.save")}
             </button>
@@ -852,6 +875,15 @@ export function BookingsPage() {
                 ))}
               </select>
             </label>
+            {!editing && <label className="span-2">
+              <span>{t("bookings.pricingPlanLabel")} *</span>
+              <select value={bookingForm.pricing_plan_id} required disabled={pricingPlans.isPending || pricingPlans.isError}
+                onChange={(event) => setBookingForm({ ...bookingForm, pricing_plan_id: event.target.value })}>
+                <option value="">{t("bookings.choosePricingPlan")}</option>
+                {pricingPlans.data?.map((plan) => <option key={plan.id} value={plan.id}>{plan.name}</option>)}
+              </select>
+              {pricingPlans.isError && <button type="button" className="ghost" onClick={() => pricingPlans.refetch()}>{t("common.retry")}</button>}
+            </label>}
             <label>
               <span>{t("table.room", "Phòng")}</span>
               <select

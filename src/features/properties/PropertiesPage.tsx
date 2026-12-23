@@ -5,8 +5,7 @@ import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
 import { Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { propertiesCrudApi, type PropertyPayload } from "./api";
-import { pricingPlansApi } from "../dashboard/api";
-import type { Property, PricingPlan } from "../../types/api";
+import type { Property } from "../../types/api";
 import { apiError } from "../../services/http";
 import { Loading } from "../../components/ui/Loading";
 import { ErrorState } from "../../components/ui/ErrorState";
@@ -19,7 +18,6 @@ const emptyForm: PropertyPayload = {
   description: "",
   city: "",
   country: "Vietnam",
-  pricing_plan_id: "",
 };
 
 export function PropertiesPage() {
@@ -33,11 +31,6 @@ export function PropertiesPage() {
   const pageSize = 100;
   const [editing, setEditing] = useState<Property | null>(null);
   const [open, setOpen] = useState(false);
-
-  const pricingPlans = useQuery({
-    queryKey: ["admin-pricing-plans"],
-    queryFn: () => pricingPlansApi.list(),
-  });
 
   const q = useQuery({
     queryKey: ["admin-properties", page],
@@ -275,7 +268,6 @@ export function PropertiesPage() {
       {open && (
         <PropertyForm
           property={editing}
-          pricingPlans={pricingPlans.data || []}
           busy={mutation.isPending}
           onClose={() => {
             setOpen(false);
@@ -290,13 +282,11 @@ export function PropertiesPage() {
 
 function PropertyForm({
   property,
-  pricingPlans = [],
   busy,
   onClose,
   onSubmit,
 }: {
   property: Property | null;
-  pricingPlans?: PricingPlan[];
   busy: boolean;
   onClose: () => void;
   onSubmit: (payload: PropertyPayload) => void;
@@ -310,7 +300,6 @@ function PropertyForm({
           description: property.description || "",
           city: property.city || "",
           country: property.country || "Vietnam",
-          pricing_plan_id: property.pricing_plan_id || "",
         }
       : emptyForm,
   );
@@ -330,7 +319,6 @@ function PropertyForm({
       description: form.description?.trim() || "",
       city: form.city?.trim() || "",
       country: form.country?.trim() || "Vietnam",
-      pricing_plan_id: form.pricing_plan_id || null,
     });
   };
 
@@ -361,20 +349,6 @@ function PropertyForm({
             onChange={(e) => set("name", e.target.value)}
             placeholder={t("form.namePlaceholder", "Nhập tên cơ sở")}
           />
-        </label>
-        <label className="span-2">
-          <span>{t("properties.pricingPlan", "Bảng giá áp dụng")}</span>
-          <select
-            value={form.pricing_plan_id || ""}
-            onChange={(e) => set("pricing_plan_id", e.target.value)}
-          >
-            <option value="">-- Chưa gán bảng giá (Dùng mặc định) --</option>
-            {pricingPlans.map((plan) => (
-              <option key={plan.id} value={plan.id}>
-                {plan.name} {plan.is_default ? " (Mặc định)" : ""}
-              </option>
-            ))}
-          </select>
         </label>
         <label className="span-2">
           <span>{t("form.address", "Địa chỉ")}</span>

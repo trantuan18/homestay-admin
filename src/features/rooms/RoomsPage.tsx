@@ -584,7 +584,7 @@ export function RoomsPage() {
                 border: "1px dashed var(--color-border)",
               }}
             >
-              💡 Giá theo giờ và giá theo ngày sẽ được tự động áp dụng theo bảng giá của cơ sở lưu trú.
+              Chọn bảng giá khi tạo booking.
             </div>
           </form>
         )}

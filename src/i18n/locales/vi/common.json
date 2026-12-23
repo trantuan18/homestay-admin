@@ -243,6 +243,8 @@
     "quotePrevious": "Tổng tạm tính trước đó",
     "quoteCurrent": "Tổng cộng tạm tính",
     "createTitle": "Tạo đặt phòng",
+    "pricingPlanLabel": "Bảng giá",
+    "choosePricingPlan": "Chọn bảng giá",
     "editTitle": "Sửa đặt phòng",
     "editSaved": "Đã cập nhật đặt phòng",
     "editError": "Không thể cập nhật đặt phòng.",

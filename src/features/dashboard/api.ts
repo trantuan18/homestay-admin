@@ -69,6 +69,7 @@ export const roomsApi = {
 type BookingWrite = {
   user_id?: string;
   room_id: string;
+  pricing_plan_id?: string;
   start_at: string;
   end_at: string;
   guest_count: number;
@@ -109,6 +110,7 @@ export const bookingsApi = {
     })).data,
   calculatePrice: async (params: {
     room_id: string;
+    pricing_plan_id?: string;
     start_at: string;
     end_at: string;
     guest_count?: number;

@@ -245,6 +245,8 @@
     "quotePrevious": "Previous estimate",
     "quoteCurrent": "Estimated total",
     "createTitle": "Create booking",
+    "pricingPlanLabel": "Pricing plan",
+    "choosePricingPlan": "Select a pricing plan",
     "editTitle": "Edit booking",
     "editSaved": "Booking updated",
     "editError": "Could not update the booking.",
