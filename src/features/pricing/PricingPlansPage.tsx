@@ -13,7 +13,7 @@ import {
   Tag,
 } from "lucide-react";
 import { pricingPlansApi } from "../dashboard/api";
-import type { PricingPlan } from "../../types/api";
+import type { HourlyCombo, PricingPlan } from "../../types/api";
 import { Loading } from "../../components/ui/Loading";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { Modal } from "../../components/ui/Modal";
@@ -30,6 +30,8 @@ const defaultFormData: Partial<PricingPlan> = {
   combo_4h_price: 359000,
   combo_6h_price: 416000,
   combo_8h_price: 479000,
+  hourly_combos_enabled: false,
+  hourly_combos: [],
   overnight_check_in: "22:00",
   overnight_check_out: "09:00",
   overnight_weekday_price: 409000,
@@ -53,6 +55,13 @@ export function PricingPlansPage() {
   const [editing, setEditing] = useState<PricingPlan | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [formData, setFormData] = useState<Partial<PricingPlan>>(defaultFormData);
+  const combosEnabled = formData.hourly_combos_enabled !== false;
+  const combos = formData.hourly_combos ?? [];
+  const changeCombo = (index: number, changes: Partial<HourlyCombo>) =>
+    setFormData((current) => ({
+      ...current,
+      hourly_combos: current.hourly_combos?.map((combo, i) => i === index ? { ...combo, ...changes } : combo),
+    }));
 
   const q = useQuery({
     queryKey: ["admin-pricing-plans"],
@@ -308,6 +317,13 @@ export function PricingPlansPage() {
                         <b>{formatVND(plan.hourly_next_price)}/h</b>
                       </div>
                       <div style={{ borderTop: "1px dashed var(--color-border)", margin: "4px 0" }} />
+                      {plan.hourly_combos_enabled === false ? <span className="muted">Không áp dụng combo giờ lẻ</span> :
+                       plan.hourly_combos ? plan.hourly_combos.map((combo, i) => (
+                        <div key={i}>
+                          <b>{combo.hours} giờ · {formatVND(combo.price)}</b>
+                          <div className="muted">{combo.start_time}–{combo.end_time} · {formatVND(combo.next_hour_price)}/giờ tiếp theo</div>
+                        </div>
+                      )) : <>
                       <div style={{ display: "flex", justifyContent: "space-between" }}>
                         <span className="muted">Combo 4 giờ:</span>
                         <b>{formatVND(plan.combo_4h_price)}</b>
@@ -320,6 +336,7 @@ export function PricingPlansPage() {
                         <span className="muted">Combo ban ngày (10h–19h):</span>
                         <b>{formatVND(plan.combo_8h_price)}</b>
                       </div>
+                      </>}
                     </div>
                   </div>
 
@@ -464,6 +481,17 @@ export function PricingPlansPage() {
               toast.error("Vui lòng nhập tên bảng giá");
               return;
             }
+            if (combosEnabled && formData.hourly_combos && !combos.length) {
+              toast.error("Vui lòng thêm ít nhất một combo hoặc bỏ chọn áp dụng combo giờ lẻ.");
+              return;
+            }
+            const minute = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
+            if (combos.some((combo) => !combo.start_time || !combo.end_time ||
+              combo.hours < 0.25 || combo.hours > 23.75 || !Number.isInteger(combo.hours * 4) ||
+              (minute(combo.end_time) - minute(combo.start_time) + 1440) % 1440 < combo.hours * 60)) {
+              toast.error("Khung giờ phải đủ dài để áp dụng số giờ của combo.");
+              return;
+            }
             saveMutation.mutate(formData);
           }}
         >
@@ -557,6 +585,12 @@ export function PricingPlansPage() {
               onChange={(val) => setFormData({ ...formData, hourly_next_price: val })}
             />
           </label>
+          <label className="span-2" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <input type="checkbox" checked={combosEnabled}
+              onChange={(e) => setFormData({ ...formData, hourly_combos_enabled: e.target.checked })} />
+            <span>Áp dụng combo giờ lẻ</span>
+          </label>
+          {combosEnabled && formData.hourly_combos === undefined && <>
           <label>
             <span>Combo 4 giờ (₫)</span>
             <MoneyInput
@@ -578,6 +612,56 @@ export function PricingPlansPage() {
               onChange={(val) => setFormData({ ...formData, combo_8h_price: val })}
             />
           </label>
+          </>}
+          {combosEnabled && (
+            <div className="span-2 form-grid">
+              {combos.map((combo, index) => (
+                <fieldset className="span-2 form-grid" key={index} style={{ minWidth: 0, margin: 0, border: "1px solid var(--color-border)", borderRadius: 8 }}>
+                  <legend>Combo {index + 1}</legend>
+                  <label>
+                    <span>Số giờ trong combo</span>
+                    <input type="number" required min="0.25" max="23.75" step="0.25" value={combo.hours || ""}
+                      onChange={(e) => changeCombo(index, { hours: Number(e.target.value) })} />
+                  </label>
+                  <label>
+                    <span>Giá combo (₫)</span>
+                    <MoneyInput value={combo.price} onChange={(price) => changeCombo(index, { price })} />
+                  </label>
+                  <label>
+                    <span>Khung giờ từ</span>
+                    <input type="time" required value={combo.start_time}
+                      onChange={(e) => changeCombo(index, { start_time: e.target.value })} />
+                  </label>
+                  <label>
+                    <span>Khung giờ đến</span>
+                    <input type="time" required value={combo.end_time}
+                      onChange={(e) => changeCombo(index, { end_time: e.target.value })} />
+                  </label>
+                  <label>
+                    <span>Giá mỗi giờ tiếp theo (₫/giờ)</span>
+                    <MoneyInput value={combo.next_hour_price} onChange={(next_hour_price) => changeCombo(index, { next_hour_price })} />
+                  </label>
+                  <div>
+                    <button className="ghost" type="button" onClick={() => setFormData({
+                      ...formData, hourly_combos: combos.filter((_, i) => i !== index),
+                    })}>Xóa combo {index + 1}</button>
+                  </div>
+                </fieldset>
+              ))}
+              <button type="button" className="ghost" disabled={combos.length >= 50}
+                onClick={() => setFormData({
+                  ...formData, hourly_combos: [...combos, {
+                    hours: 3, start_time: "09:00", end_time: "18:00",
+                    price: formData.hourly_first_price ?? 259000,
+                    next_hour_price: formData.hourly_next_price ?? 69000,
+                  }],
+                })}>
+                <Plus size={15} /> Thêm combo giờ lẻ
+              </button>
+              {combos.length > 0 && <small className="span-2 muted">Booking cần nằm trọn trong khung giờ. Nếu khớp nhiều combo, hệ thống chọn combo có số giờ dài nhất và làm tròn phần vượt lên giờ tiếp theo.</small>}
+              {formData.hourly_combos === undefined && <small className="span-2 muted">Thêm combo tùy chỉnh sẽ thay các combo giờ lẻ có sẵn của bảng giá.</small>}
+            </div>
+          )}
 
           {/* Section 3: Giá qua đêm */}
           <div className="span-2 pricing-form-heading">

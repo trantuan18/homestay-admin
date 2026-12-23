@@ -58,6 +58,14 @@ export interface Property {
   updated_at?: string;
 }
 
+export interface HourlyCombo {
+  hours: number;
+  start_time: string;
+  end_time: string;
+  price: number;
+  next_hour_price: number;
+}
+
 export interface PricingPlan {
   id: string;
   name: string;
@@ -69,6 +77,8 @@ export interface PricingPlan {
   combo_4h_price: number;
   combo_6h_price: number;
   combo_8h_price: number;
+  hourly_combos_enabled?: boolean;
+  hourly_combos?: HourlyCombo[];
   overnight_check_in: string;
   overnight_check_out: string;
   overnight_weekday_price: number;
