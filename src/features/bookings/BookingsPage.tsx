@@ -495,6 +495,10 @@ export function BookingsPage() {
       return;
     }
 
+    if (!keepSavedPrice && quoteIsCurrent && priceEstimate.isError) {
+      toast.error(apiError(priceEstimate.error));
+      return;
+    }
     if (!voucherValid || !voucherConfirmed) {
       toast.error(t(voucherValid ? "voucher.unconfirmed" : "voucher.invalid"));
       return;

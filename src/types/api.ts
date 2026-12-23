@@ -72,6 +72,7 @@ export interface PricingPlan {
   description?: string;
   is_default?: boolean;
   hourly_first_hours: number;
+  hourly_fallback_enabled?: boolean;
   hourly_first_price: number;
   hourly_next_price: number;
   combo_4h_price: number;

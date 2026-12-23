@@ -48,6 +48,14 @@ const defaultFormData: Partial<PricingPlan> = {
 
 import { formatVND } from "../../utils/format";
 
+const makeTwoHourCombo = (plan: Partial<PricingPlan>): HourlyCombo => ({
+  hours: 2,
+  start_time: "09:00",
+  end_time: "18:00",
+  price: plan.hourly_first_price ?? 259000,
+  next_hour_price: plan.hourly_next_price ?? 69000,
+});
+
 export function PricingPlansPage() {
   const { t } = useTranslation();
   const qc = useQueryClient();
@@ -62,6 +70,12 @@ export function PricingPlansPage() {
       ...current,
       hourly_combos: current.hourly_combos?.map((combo, i) => i === index ? { ...combo, ...changes } : combo),
     }));
+  const removeCombo = (index: number) => {
+    setFormData((current) => {
+      const remaining = (current.hourly_combos ?? []).filter((_, i) => i !== index);
+      return { ...current, hourly_combos: remaining, hourly_combos_enabled: remaining.length > 0 };
+    });
+  };
 
   const q = useQuery({
     queryKey: ["admin-pricing-plans"],
@@ -308,6 +322,7 @@ export function PricingPlansPage() {
                       <Clock size={16} /> Giờ lẻ & Combo lẻ
                     </div>
                     <div style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "13px" }}>
+                      {plan.hourly_fallback_enabled !== false && <>
                       <div style={{ display: "flex", justifyContent: "space-between" }}>
                         <span className="muted">{plan.hourly_first_hours}h đầu tiên:</span>
                         <b>{formatVND(plan.hourly_first_price)}</b>
@@ -316,6 +331,7 @@ export function PricingPlansPage() {
                         <span className="muted">Mỗi giờ tiếp theo:</span>
                         <b>{formatVND(plan.hourly_next_price)}/h</b>
                       </div>
+                      </>}
                       <div style={{ borderTop: "1px dashed var(--color-border)", margin: "4px 0" }} />
                       {plan.hourly_combos_enabled === false ? <span className="muted">Không áp dụng combo giờ lẻ</span> :
                        plan.hourly_combos ? plan.hourly_combos.map((combo, i) => (
@@ -562,6 +578,14 @@ export function PricingPlansPage() {
           <div className="span-2 pricing-form-heading">
             2. GIỜ LẺ VÀ COMBO LẺ
           </div>
+          {formData.hourly_fallback_enabled !== false ? <>
+          <div className="span-2" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+            <span>Giá giờ lẻ khi booking không khớp combo</span>
+            <button type="button" className="ghost"
+              onClick={() => setFormData({ ...formData, hourly_fallback_enabled: false })}>
+              <Trash2 size={15} /> Xóa giá giờ lẻ
+            </button>
+          </div>
           <label>
             <span>Số giờ đầu tiên (h)</span>
             <input
@@ -585,9 +609,23 @@ export function PricingPlansPage() {
               onChange={(val) => setFormData({ ...formData, hourly_next_price: val })}
             />
           </label>
+          </> : <div className="span-2">
+            <button type="button" className="ghost"
+              onClick={() => setFormData({ ...formData, hourly_fallback_enabled: true })}>
+              <Plus size={15} /> Thêm giá giờ lẻ
+            </button>
+          </div>}
           <label className="span-2" style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <input type="checkbox" checked={combosEnabled}
-              onChange={(e) => setFormData({ ...formData, hourly_combos_enabled: e.target.checked })} />
+              onChange={(e) => {
+                const enabled = e.target.checked;
+                setFormData((current) => ({
+                  ...current,
+                  hourly_combos_enabled: enabled,
+                  hourly_combos: enabled && current.hourly_combos?.length === 0
+                    ? [makeTwoHourCombo(current)] : current.hourly_combos,
+                }));
+              }} />
             <span>Áp dụng combo giờ lẻ</span>
           </label>
           {combosEnabled && formData.hourly_combos === undefined && <>
@@ -617,7 +655,11 @@ export function PricingPlansPage() {
             <div className="span-2 form-grid">
               {combos.map((combo, index) => (
                 <fieldset className="span-2 form-grid" key={index} style={{ minWidth: 0, margin: 0, border: "1px solid var(--color-border)", borderRadius: 8 }}>
-                  <legend>Combo {index + 1}</legend>
+                  <legend>Combo {combo.hours || "—"} giờ</legend>
+                  <div className="span-2" style={{ display: "flex", justifyContent: "flex-end" }}>
+                    <button className="ghost" type="button" aria-label={`Xóa khung giờ lẻ ${index + 1}`}
+                      onClick={() => removeCombo(index)}><Trash2 size={15} /> Xóa khung giờ lẻ</button>
+                  </div>
                   <label>
                     <span>Số giờ trong combo</span>
                     <input type="number" required min="0.25" max="23.75" step="0.25" value={combo.hours || ""}
@@ -641,20 +683,11 @@ export function PricingPlansPage() {
                     <span>Giá mỗi giờ tiếp theo (₫/giờ)</span>
                     <MoneyInput value={combo.next_hour_price} onChange={(next_hour_price) => changeCombo(index, { next_hour_price })} />
                   </label>
-                  <div>
-                    <button className="ghost" type="button" onClick={() => setFormData({
-                      ...formData, hourly_combos: combos.filter((_, i) => i !== index),
-                    })}>Xóa combo {index + 1}</button>
-                  </div>
                 </fieldset>
               ))}
               <button type="button" className="ghost" disabled={combos.length >= 50}
                 onClick={() => setFormData({
-                  ...formData, hourly_combos: [...combos, {
-                    hours: 3, start_time: "09:00", end_time: "18:00",
-                    price: formData.hourly_first_price ?? 259000,
-                    next_hour_price: formData.hourly_next_price ?? 69000,
-                  }],
+                  ...formData, hourly_combos: [...combos, makeTwoHourCombo(formData)],
                 })}>
                 <Plus size={15} /> Thêm combo giờ lẻ
               </button>
