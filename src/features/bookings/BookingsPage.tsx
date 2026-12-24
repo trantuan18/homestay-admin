@@ -58,7 +58,7 @@ const getDefaultBookingForm = () => {
     room_id: null as string | null,
     start_at: toDateTimeInput(start),
     end_at: "",
-    guest_count: "1",
+    guest_count: "2",
     guest_name: "",
     guest_phone: "",
     guest_email: "",
@@ -94,6 +94,7 @@ export function BookingsPage() {
   const [selectedStatuses, setSelectedStatuses] = useState<string[]>([]);
   const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
   const statusWrapRef = useRef<HTMLDivElement>(null);
+  const createButton = useRef<HTMLButtonElement>(null);
   const [from, setFrom] = useState(getTodayStr);
   const [to, setTo] = useState(getTomorrowStr);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -437,10 +438,6 @@ export function BookingsPage() {
   const closeBookingForm = () => {
     if (createBooking.isPending) return;
 
-    if (!editing && !bookingForm.pricing_plan_id) {
-      toast.error(t("bookings.choosePricingPlan"));
-      return;
-    }
     if (editing) {
       setEditing(null);
       setBookingForm(getDefaultBookingForm());
@@ -462,6 +459,10 @@ export function BookingsPage() {
     }
     if (!bookingForm.room_id) {
       toast.error(t("bookings.roomRequired", "Vui lòng chọn phòng"));
+      return;
+    }
+    if (!editing && !bookingForm.pricing_plan_id) {
+      toast.error(t("bookings.choosePricingPlan"));
       return;
     }
 
@@ -535,7 +536,7 @@ export function BookingsPage() {
     <>
       <PageHead title={t("nav.bookings")} desc={t("management.bookingsDesc")} />
       <div className="panel">
-        <div className="toolbar">
+        <div className="toolbar bookings-toolbar">
           <input
             type="search"
             value={search}
@@ -622,12 +623,12 @@ export function BookingsPage() {
               </div>
             )}
           </div>
-          <button className="primary" onClick={() => setCreateOpen(true)}>
+          <button ref={createButton} className="primary" onClick={() => setCreateOpen(true)}>
             <Plus size={17} />
             {t("dashboard.createBooking")}
           </button>
         </div>
-        <div className="table-wrap">
+        <div className="table-wrap bookings-table">
           <table>
             <thead>
               <tr>
@@ -816,6 +817,7 @@ export function BookingsPage() {
       </div>
       <Modal
         open={createOpen}
+        restoreFocusFallback={createButton}
         onClose={closeBookingForm}
         title={t(editing ? "bookings.editTitle" : "bookings.createTitle")}
         description={editing?.booking_code ?? t("management.bookingsDesc")}
@@ -906,79 +908,82 @@ export function BookingsPage() {
                 ))}
               </select>
             </label>
-            <label>
-              <span>{t("bookings.startAt")}</span>
-              <DatePicker
-                selected={startDate}
-                disabled={pricingLocked}
-                value={invalidDates.start ?? undefined}
-                onChangeRaw={(event) => {
-                  if (event?.target instanceof HTMLInputElement) {
-                    const value = event.target.value;
-                    setInvalidDates((dates) => ({ ...dates, start: value && !isCompletePickerDate(value) ? value : null }));
-                  }
-                }}
-                onChange={(date: Date | null) => {
-                  setInvalidDates((dates) => ({ ...dates, start: null }));
-                  setBookingForm({
-                    ...bookingForm,
-                    start_at: date ? toDateTimeInput(date) : "",
-                  });
-                }}
-                selectsStart
-                startDate={startDate}
-                endDate={endDate}
-                maxDate={endDate ?? undefined}
-                showTimeSelect
-                timeIntervals={selectedProperty?.booking_interval_minutes || 60}
-                dateFormat={pickerFormat}
-                strictParsing
-                autoComplete="off"
-                ariaInvalid={invalidDates.start === null ? undefined : "true"}
-                placeholderText={t("bookings.startAt")}
-                className="booking-datetime-picker"
-                isClearable
-              />
-            </label>
-            <label>
-              <span>{t("bookings.endAt")}</span>
-              <DatePicker
-                selected={endDate}
-                disabled={pricingLocked}
-                value={invalidDates.end ?? undefined}
-                onChangeRaw={(event) => {
-                  if (event?.target instanceof HTMLInputElement) {
-                    const value = event.target.value;
-                    setInvalidDates((dates) => ({ ...dates, end: value && !isCompletePickerDate(value) ? value : null }));
-                  }
-                }}
-                onChange={(date: Date | null) => {
-                  setInvalidDates((dates) => ({ ...dates, end: null }));
-                  setBookingForm({
-                    ...bookingForm,
-                    end_at: date ? toDateTimeInput(date) : "",
-                  });
-                }}
-                selectsEnd
-                startDate={startDate}
-                endDate={endDate}
-                minDate={startDate ?? undefined}
-                showTimeSelect
-                timeIntervals={selectedProperty?.booking_interval_minutes || 60}
-                dateFormat={pickerFormat}
-                strictParsing
-                autoComplete="off"
-                ariaInvalid={invalidDates.end === null ? undefined : "true"}
-                placeholderText={t("bookings.endAt")}
-                className="booking-datetime-picker"
-                isClearable
-              />
-            </label>
+            <div className="span-2 booking-date-fields">
+              <label>
+                <span>{t("bookings.startAt")}</span>
+                <DatePicker
+                  selected={startDate}
+                  disabled={pricingLocked}
+                  value={invalidDates.start ?? undefined}
+                  onChangeRaw={(event) => {
+                    if (event?.target instanceof HTMLInputElement) {
+                      const value = event.target.value;
+                      setInvalidDates((dates) => ({ ...dates, start: value && !isCompletePickerDate(value) ? value : null }));
+                    }
+                  }}
+                  onChange={(date: Date | null) => {
+                    setInvalidDates((dates) => ({ ...dates, start: null }));
+                    setBookingForm({
+                      ...bookingForm,
+                      start_at: date ? toDateTimeInput(date) : "",
+                    });
+                  }}
+                  selectsStart
+                  startDate={startDate}
+                  endDate={endDate}
+                  maxDate={endDate ?? undefined}
+                  showTimeSelect
+                  timeIntervals={selectedProperty?.booking_interval_minutes || 60}
+                  dateFormat={pickerFormat}
+                  strictParsing
+                  autoComplete="off"
+                  ariaInvalid={invalidDates.start === null ? undefined : "true"}
+                  placeholderText={t("bookings.startAt")}
+                  className="booking-datetime-picker"
+                  isClearable
+                />
+              </label>
+              <label>
+                <span>{t("bookings.endAt")}</span>
+                <DatePicker
+                  selected={endDate}
+                  disabled={pricingLocked}
+                  value={invalidDates.end ?? undefined}
+                  onChangeRaw={(event) => {
+                    if (event?.target instanceof HTMLInputElement) {
+                      const value = event.target.value;
+                      setInvalidDates((dates) => ({ ...dates, end: value && !isCompletePickerDate(value) ? value : null }));
+                    }
+                  }}
+                  onChange={(date: Date | null) => {
+                    setInvalidDates((dates) => ({ ...dates, end: null }));
+                    setBookingForm({
+                      ...bookingForm,
+                      end_at: date ? toDateTimeInput(date) : "",
+                    });
+                  }}
+                  selectsEnd
+                  startDate={startDate}
+                  endDate={endDate}
+                  minDate={startDate ?? undefined}
+                  showTimeSelect
+                  timeIntervals={selectedProperty?.booking_interval_minutes || 60}
+                  dateFormat={pickerFormat}
+                  strictParsing
+                  autoComplete="off"
+                  ariaInvalid={invalidDates.end === null ? undefined : "true"}
+                  placeholderText={t("bookings.endAt")}
+                  popperPlacement="bottom-end"
+                  className="booking-datetime-picker"
+                  isClearable
+                />
+              </label>
+            </div>
             <label>
               <span>{t("bookings.guestCount")}</span>
               <input
                 type="number"
-                min="1"
+                min="2"
                 step="1"
                 inputMode="numeric"
                 value={bookingForm.guest_count}

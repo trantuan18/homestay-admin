@@ -8,13 +8,10 @@ interface UIState {
 
 const getSavedDark = (): boolean => {
   try {
-    const saved = localStorage.getItem("theme");
-    if (saved !== null) return saved === "dark";
+    return localStorage.getItem("theme") === "dark";
   } catch {
-    // ignore
+    return false;
   }
-  // Default: dark mode
-  return true;
 };
 
 export const useUIStore = create<UIState>((set) => ({

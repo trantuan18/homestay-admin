@@ -62,6 +62,14 @@ describe("Frontend Unit Tests - Timeline Date Formatting", () => {
     assert.equal(formatMinorLabel(testDate, "year"), "2026");
   });
 
+  it("localizes the weekday scale used by the booking calendar", () => {
+    const date = new Date(2026, 9, 15, 14, 30);
+    assert.equal(formatMinorLabel(date, "weekday"), "T5 15/10");
+    assert.equal(formatMajorLabel(date, "weekday"), "Tháng 10/2026");
+    assert.equal(formatMinorLabel(date, "weekday", "en"), "Thu 10/15");
+    assert.equal(formatMajorLabel(date, "weekday", "en"), "October 2026");
+  });
+
   it("formats major labels in Vietnamese for all scale levels", () => {
     const testDate = new Date(2026, 9, 15, 14, 30); // 2026-10-15 (Thursday)
 

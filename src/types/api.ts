@@ -276,6 +276,7 @@ export interface Payment {
 }
 
 export interface AdminDashboard {
+  room_occupancy_percent?: number | null;
   revenue: {
     booking_revenue: number;
     paid_revenue: number;

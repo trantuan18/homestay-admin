@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -94,18 +94,6 @@ export function DashboardPage({ calendarOnly = false }: { calendarOnly?: boolean
     dashboardTo ===
       localDate(new Date(now.getFullYear(), now.getMonth() + 1, 0));
 
-  // Dashboard Overview Query
-  const q = useQuery({
-    queryKey: ["admin-dashboard", dashboardFrom, dashboardTo, propertyId],
-    queryFn: () =>
-      dashboardApi.get({
-        from: dashboardFrom,
-        to: dashboardTo,
-        property_id: propertyId || undefined,
-      }),
-    enabled: !calendarOnly,
-  });
-
   const properties = useQuery({
     queryKey: ["admin-dashboard-properties"],
     queryFn: () =>
@@ -140,6 +128,17 @@ export function DashboardPage({ calendarOnly = false }: { calendarOnly?: boolean
     }
     return d.toISOString();
   };
+
+  const q = useQuery({
+    queryKey: ["admin-dashboard", dashboardFrom, dashboardTo, propertyId],
+    queryFn: () =>
+      dashboardApi.get({
+        from: dashboardFrom ? getSafeIso(dashboardFrom, "00:00:00.000", 0) : undefined,
+        to: dashboardTo ? getSafeIso(dashboardTo, "23:59:59.999", 7) : undefined,
+        property_id: propertyId || undefined,
+      }),
+    enabled: !calendarOnly,
+  });
 
   const bookings = useQuery({
     queryKey: ["admin-booking-chart", dashboardFrom, dashboardTo, propertyId],
@@ -308,9 +307,8 @@ export function DashboardPage({ calendarOnly = false }: { calendarOnly?: boolean
     return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
 
   const d = calendarOnly ? undefined : q.data;
-  const occupancy = d && d.rooms.total
-    ? Math.round(((d.rooms.total - d.rooms.available) / d.rooms.total) * 100)
-    : 0;
+  const occupancy = d?.room_occupancy_percent ?? null;
+  const occupancyLabel = occupancy === null ? "—" : `${occupancy}%`;
 
   const dashboardPeriod = `${dashboardFrom} – ${dashboardTo}`;
 
@@ -336,7 +334,7 @@ export function DashboardPage({ calendarOnly = false }: { calendarOnly?: boolean
 
       {/* MASTER DATE & SEARCH FILTER BAR */}
       <div className="dashboard-filter-bar">
-        <div className="dashboard-filter-group" style={{ maxWidth: 170 }}>
+        <div className="dashboard-filter-group dashboard-filter-date">
           <label htmlFor="schedule-from">{t("bookings.fromDate", "Từ ngày")}</label>
           <input
             id="schedule-from"
@@ -346,7 +344,7 @@ export function DashboardPage({ calendarOnly = false }: { calendarOnly?: boolean
             onChange={(event) => setDashboardFrom(event.target.value)}
           />
         </div>
-        <div className="dashboard-filter-group" style={{ maxWidth: 170 }}>
+        <div className="dashboard-filter-group dashboard-filter-date">
           <label htmlFor="schedule-to">{t("bookings.toDate", "Đến ngày")}</label>
           <input
             id="schedule-to"
@@ -356,7 +354,7 @@ export function DashboardPage({ calendarOnly = false }: { calendarOnly?: boolean
             onChange={(event) => setDashboardTo(event.target.value)}
           />
         </div>
-        <div className="dashboard-filter-group" style={{ maxWidth: 220 }}>
+        <div className="dashboard-filter-group dashboard-filter-property">
           <label htmlFor="schedule-property">{t("bookingChart.propertyFilter", "Cơ sở lưu trú")}</label>
           <select
             id="schedule-property"
@@ -376,7 +374,7 @@ export function DashboardPage({ calendarOnly = false }: { calendarOnly?: boolean
               ))}
           </select>
         </div>
-        <div className="dashboard-filter-group" style={{ minWidth: 200, flex: 2 }}>
+        <div className="dashboard-filter-group dashboard-filter-search">
           <label htmlFor="schedule-search">{t("common.search")}</label>
           <input
             id="schedule-search"
@@ -427,9 +425,9 @@ export function DashboardPage({ calendarOnly = false }: { calendarOnly?: boolean
         />
         <Stat
           label={t("dashboard.occupancy")}
-          value={`${occupancy}%`}
+          value={occupancyLabel}
           delta="—"
-          sub={t("dashboard.vsLastMonth")}
+          sub={t("dashboard.occupancyBasis")}
         />
         <Stat
           label={t("dashboard.activeRooms")}
@@ -445,7 +443,7 @@ export function DashboardPage({ calendarOnly = false }: { calendarOnly?: boolean
           <div>
             <h3>{t("bookingChart.hourlyTitle", "Lịch đặt phòng theo giờ & ngày")}</h3>
             <span>
-              {dashboardPeriod} · {visibleRooms.length} phòng đang hoạt động
+              {dashboardPeriod} · {t("bookingChart.activeRooms", { count: visibleRooms.length })}
             </span>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -513,20 +511,20 @@ export function DashboardPage({ calendarOnly = false }: { calendarOnly?: boolean
               <span>{dashboardPeriod}</span>
             </div>
           </div>
-          <div className="donut">
+          <div className="donut" style={{ "--occupancy": `${occupancy ?? 0}%` } as CSSProperties}>
             <div>
-              <strong>{occupancy}%</strong>
+              <strong>{occupancyLabel}</strong>
               <span>{t("dashboard.occupied")}</span>
             </div>
           </div>
           <div className="legend">
             <span>
               <i className="dot fill" />
-              {t("dashboard.occupied")} <b>{occupancy}%</b>
+              {t("dashboard.occupied")} <b>{occupancyLabel}</b>
             </span>
             <span>
               <i className="dot" />
-              {t("dashboard.available")} <b>{100 - occupancy}%</b>
+              {t("dashboard.available")} <b>{occupancy === null ? "—" : `${100 - occupancy}%`}</b>
             </span>
           </div>
         </div>}

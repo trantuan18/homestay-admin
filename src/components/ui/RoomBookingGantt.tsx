@@ -58,7 +58,9 @@ export function RoomBookingGantt({
   date,
   onSelectBooking,
 }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = i18n.resolvedLanguage === "en" ? "en" : "vi";
+  const locale = language === "en" ? "en-US" : "vi-VN";
   const timelineElement = useRef<HTMLDivElement>(null);
   const timeline = useRef<Timeline | null>(null);
   const bookingsRef = useRef(bookings);
@@ -119,22 +121,20 @@ export function RoomBookingGantt({
         const isUncleaned = booking.cleaning_status !== "CLEANED";
 
         let colorClass = "room-gantt-gray";
-        let statusBadge = "Chưa thanh toán";
-        let fullStatus = "Chưa thanh toán";
+        let statusKey = "status.UNPAID";
 
         if (isPastCheckout && isUncleaned) {
           colorClass = "room-gantt-orange";
-          statusBadge = "Quá giờ & Chưa dọn";
-          fullStatus = "Đã qua checkout & Chưa dọn phòng";
+          statusKey = "bookingChart.overdue";
         } else if (booking.payment_status === "PAID") {
           colorClass = "room-gantt-green";
-          statusBadge = "Đã thanh toán";
-          fullStatus = "Đã thanh toán";
+          statusKey = "status.PAID";
         }
 
         const guestText = booking.guest_name?.startsWith("TEST DATA")
           ? "DEMO"
           : (booking.guest_name || "");
+        const statusBadge = t(statusKey);
 
         return {
           id: booking.id,
@@ -145,14 +145,14 @@ export function RoomBookingGantt({
           start,
           end,
           className: `room-gantt-item ${colorClass}`,
-          title: `${booking.booking_code || ""} · ${guestText || "Khách"} · ${fullStatus} · ${start.toLocaleDateString("vi-VN")} – ${end.toLocaleDateString("vi-VN")}`,
+          title: `${booking.booking_code || ""} · ${guestText || t("bookingChart.guest")} · ${statusBadge} · ${start.toLocaleDateString(locale)} – ${end.toLocaleDateString(locale)}`,
         };
       })
       .filter(
         (item) =>
           new Date(item.start).getTime() < new Date(item.end!).getTime(),
       );
-  }, [bookings, rooms, now]);
+  }, [bookings, rooms, now, t, locale]);
 
   // Interaction handlers
   const handlePan = useCallback(
@@ -283,10 +283,6 @@ export function RoomBookingGantt({
       margin: { item: { horizontal: 2, vertical: 8 }, axis: 6 },
       tooltip: { followMouse: true, overflowMethod: "cap" },
       template: renderBookingItem,
-      format: {
-        minorLabels: formatMinorLabel,
-        majorLabels: formatMajorLabel,
-      },
     });
 
     instance.setWindow(range.start, range.end, { animation: false });
@@ -315,6 +311,15 @@ export function RoomBookingGantt({
       timeline.current = null;
     };
   }, [hasRooms]);
+
+  useEffect(() => {
+    timeline.current?.setOptions({
+      format: {
+        minorLabels: (value, scale) => formatMinorLabel(value, scale, language),
+        majorLabels: (value, scale) => formatMajorLabel(value, scale, language),
+      },
+    });
+  }, [hasRooms, language]);
 
   // Update items & groups without resetting viewport/zoom
   useEffect(() => {
@@ -423,45 +428,44 @@ export function RoomBookingGantt({
               <button
                 type="button"
                 onClick={() => handlePan("left")}
-                title="Lùi thời gian (◀)"
+                title={t("bookingChart.panBack")}
               >
-                ◀ Trước
+                ◀ {t("bookingChart.previous")}
               </button>
               <button
                 type="button"
                 onClick={handleGoToday}
-                title="Nhảy về thời điểm hiện tại"
+                title={t("bookingChart.jumpToNow")}
               >
-                Hôm nay
+                {t("common.today")}
               </button>
               <button
                 type="button"
                 onClick={() => handlePan("right")}
-                title="Tiến thời gian (▶)"
+                title={t("bookingChart.panForward")}
               >
-                Sau ▶
+                {t("bookingChart.next")} ▶
               </button>
               <span className="gantt-nav-divider" />
               <button
                 type="button"
                 onClick={() => handleZoom("in")}
-                title="Phóng to theo giờ (+)"
+                title={t("bookingChart.zoomIn")}
               >
-                🔍+ Phóng to
+                🔍+ {t("bookingChart.zoomIn")}
               </button>
               <button
                 type="button"
                 onClick={() => handleZoom("out")}
-                title="Thu nhỏ theo ngày (-)"
+                title={t("bookingChart.zoomOut")}
               >
-                🔍- Thu nhỏ
+                🔍- {t("bookingChart.zoomOut")}
               </button>
               <button
                 type="button"
                 onClick={handleResetWindow}
-                title="Xem toàn bộ khoảng ngày đã chọn"
               >
-                Xem trọn vẹn
+                {t("bookingChart.fitRange")}
               </button>
             </div>
 
@@ -470,46 +474,41 @@ export function RoomBookingGantt({
                 type="button"
                 className={`gantt-btn-lock ${lockToSearchRange ? "active" : ""}`}
                 onClick={() => setLockToSearchRange((prev) => !prev)}
-                title={
-                  lockToSearchRange
-                    ? "Mặc định: Giới hạn thu phóng trong khoảng thời gian tìm kiếm. Bấm để mở rộng tự do"
-                    : "Đang mở rộng tự do. Bấm để giới hạn lại trong khoảng thời gian tìm kiếm"
-                }
+                title={t(lockToSearchRange ? "bookingChart.lockedHint" : "bookingChart.unlockedHint")}
               >
                 {lockToSearchRange ? <Lock size={13} /> : <Unlock size={13} />}
-                <span>{lockToSearchRange ? "Khóa khoảng tìm kiếm" : "Mở rộng tự do"}</span>
+                <span>{t(lockToSearchRange ? "bookingChart.lockRange" : "bookingChart.unlockRange")}</span>
               </button>
 
               <button
                 type="button"
                 className={`gantt-btn-fullscreen ${isFullscreen ? "active" : ""}`}
                 onClick={toggleFullscreen}
-                title={isFullscreen ? "Thu nhỏ (Esc)" : "Xem toàn màn hình (Hỗ trợ tốt di động)"}
               >
                 {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-                <span>{isFullscreen ? "Thu nhỏ" : "Toàn màn hình"}</span>
+                <span>{t(isFullscreen ? "bookingChart.exitFullscreen" : "bookingChart.fullscreen")}</span>
               </button>
             </div>
           </div>
 
           <div className="gantt-legend-bar">
             <div className="gantt-legend-list">
-              <span className="gantt-legend-title">Phân loại màu:</span>
+              <span className="gantt-legend-title">{t("bookingChart.legendTitle")}</span>
               <div className="gantt-legend-item">
                 <span className="gantt-legend-badge gantt-badge-gray" />
-                <span className="gantt-legend-text">Xám: Chưa thanh toán</span>
+                <span className="gantt-legend-text">{t("bookingChart.legendUnpaid")}</span>
               </div>
               <div className="gantt-legend-item">
                 <span className="gantt-legend-badge gantt-badge-green" />
-                <span className="gantt-legend-text">Xanh lá: Đã thanh toán</span>
+                <span className="gantt-legend-text">{t("bookingChart.legendPaid")}</span>
               </div>
               <div className="gantt-legend-item">
                 <span className="gantt-legend-badge gantt-badge-orange" />
-                <span className="gantt-legend-text">Cam: Quá checkout & chưa dọn</span>
+                <span className="gantt-legend-text">{t("bookingChart.legendOverdue")}</span>
               </div>
             </div>
             <div className="gantt-scroll-hint">
-              💡 Lướt chuột để xem timeline · Nhấp đơn để xem chi tiết
+              {t("bookingChart.scrollHint")}
             </div>
           </div>
 

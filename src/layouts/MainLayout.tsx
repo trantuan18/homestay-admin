@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useState, useRef } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -13,7 +13,6 @@ import {
   Users,
   BarChart3,
   History,
-  Settings,
   Bell,
   Sun,
   Moon,
@@ -22,6 +21,7 @@ import {
   Globe,
   Check,
   Tag,
+  X,
 } from "lucide-react";
 import { useUIStore } from "../store/ui";
 import { clearSession } from "../services/session";
@@ -57,6 +57,20 @@ export function MainLayout({ children }: { children: ReactNode }) {
   }
   const notifRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
+  const mobileMenuRef = useRef<HTMLButtonElement>(null);
+  const mobileCloseRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    mobileCloseRef.current?.focus();
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setMobileLocationKey(undefined);
+      mobileMenuRef.current?.focus();
+    };
+    document.addEventListener("keydown", handleEscape);
+    return () => document.removeEventListener("keydown", handleEscape);
+  }, [mobileOpen]);
 
   const userName = localStorage.getItem("user_name") || "Admin";
   const userRole = localStorage.getItem("user_role") || "ADMIN";
@@ -125,12 +139,16 @@ export function MainLayout({ children }: { children: ReactNode }) {
       {mobileOpen && (
         <div
           className="mobile-overlay"
-          onClick={() => setMobileLocationKey(undefined)}
+          onClick={() => {
+            setMobileLocationKey(undefined);
+            mobileMenuRef.current?.focus();
+          }}
           aria-hidden="true"
         />
       )}
 
       <aside
+        id="main-sidebar"
         className={`sidebar ${sidebarCollapsed ? "collapsed" : ""} ${mobileOpen ? "mobile-open" : ""}`}
       >
         <div className="brand">
@@ -143,28 +161,35 @@ export function MainLayout({ children }: { children: ReactNode }) {
         <button className="collapse" onClick={toggleSidebar} aria-label="Toggle sidebar">
           <Menu size={18} />
         </button>
+        <button
+          ref={mobileCloseRef}
+          type="button"
+          className="mobile-close-btn"
+          onClick={() => {
+            setMobileLocationKey(undefined);
+            mobileMenuRef.current?.focus();
+          }}
+          aria-label={t("nav.closeMenu")}
+        >
+          <X size={20} />
+        </button>
         <nav>
           {nav.map(([to, key, Icon]) => (
-            <button
+            <NavLink
               key={to}
-              className={loc.pathname === to ? "active" : ""}
-              onClick={() => {
-                navigate(to);
-                setMobileLocationKey(undefined);
-              }}
-              title={sidebarCollapsed ? t(key) : undefined}
+              to={to}
+              end
+              onClick={() => setMobileLocationKey(undefined)}
+              aria-label={t(key)}
+              title={t(key)}
             >
-              <Icon size={18} />
+              <Icon size={18} aria-hidden="true" />
               <span>{t(key)}</span>
-            </button>
+            </NavLink>
           ))}
         </nav>
         {!sidebarCollapsed ? (
           <div className="sidebar-bottom">
-            <button onClick={() => navigate("/admin/audit-logs")}>
-              <Settings size={18} />
-              {t("nav.settings")}
-            </button>
             <div className="user-mini">
               <div className="avatar">{userInitials}</div>
               <div>
@@ -190,9 +215,12 @@ export function MainLayout({ children }: { children: ReactNode }) {
           <div style={{ display: "flex", alignItems: "center" }}>
             {/* Mobile Hamburger Button */}
             <button
+              ref={mobileMenuRef}
               className="icon-btn mobile-menu-btn"
               onClick={() => setMobileLocationKey(mobileOpen ? undefined : loc.key)}
-              aria-label="Open navigation menu"
+              aria-label={t("nav.openMenu")}
+              aria-controls="main-sidebar"
+              aria-expanded={mobileOpen}
               title="Menu"
             >
               <Menu size={20} />
@@ -210,12 +238,15 @@ export function MainLayout({ children }: { children: ReactNode }) {
                 className="icon-btn"
                 style={{ position: "relative" }}
                 onClick={() => setNotifOpen(!notifOpen)}
-                aria-label="Notifications"
-                title={t("notifications.title", "Thông báo")}
+                aria-label={t("common.notifications")}
+                aria-expanded={notifOpen}
+                aria-controls={notifOpen ? "notification-panel" : undefined}
+                title={t("common.notifications")}
               >
                 <Bell size={18} />
                 {unreadCount > 0 && (
                   <span
+                    aria-hidden="true"
                     style={{
                       position: "absolute",
                       top: "2px",
@@ -237,7 +268,7 @@ export function MainLayout({ children }: { children: ReactNode }) {
               </button>
 
               {notifOpen && (
-                <div className="notif-dropdown panel">
+                <div id="notification-panel" className="notif-dropdown panel">
                   <div
                     style={{
                       display: "flex",
@@ -247,7 +278,7 @@ export function MainLayout({ children }: { children: ReactNode }) {
                       paddingBottom: "0.5rem",
                     }}
                   >
-                    <b>{t("notifications.title", "Thông báo")}</b>
+                    <b>{t("common.notifications")}</b>
                     {unreadCount > 0 && (
                       <button
                         className="ghost"
@@ -256,12 +287,25 @@ export function MainLayout({ children }: { children: ReactNode }) {
                         disabled={markAllRead.isPending}
                       >
                         <Check size={13} style={{ marginRight: "3px" }} />
-                        {t("notifications.markAllRead", "Đọc tất cả")}
+                        {t("notifications.markAllRead")}
                       </button>
                     )}
                   </div>
 
-                  {notifications.length ? (
+                  {notifQuery.isError && (
+                    <div className="notif-state">
+                      <p role="alert">{t("notifications.loadError")}</p>
+                      <button
+                        type="button"
+                        className="secondary"
+                        onClick={() => void notifQuery.refetch()}
+                        disabled={notifQuery.isFetching}
+                      >
+                        {notifQuery.isFetching ? t("common.loading") : t("common.retry")}
+                      </button>
+                    </div>
+                  )}
+                  {notifications.length > 0 && (
                     <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
                       {notifications.map((n) => (
                         <div
@@ -292,9 +336,10 @@ export function MainLayout({ children }: { children: ReactNode }) {
                         </div>
                       ))}
                     </div>
-                  ) : (
-                    <p className="muted" style={{ textAlign: "center", padding: "1.5rem 0", margin: 0 }}>
-                      {t("notifications.empty", "Không có thông báo mới")}
+                  )}
+                  {notifications.length === 0 && !notifQuery.isError && (
+                    <p className="notif-state muted" role="status">
+                      {notifQuery.isPending ? t("common.loading") : t("notifications.empty")}
                     </p>
                   )}
                 </div>
@@ -345,17 +390,6 @@ export function MainLayout({ children }: { children: ReactNode }) {
                     <b style={{ display: "block", fontSize: "13px" }}>{userName}</b>
                     <small className="muted" style={{ fontSize: "11px" }}>{userRoleLabel}</small>
                   </div>
-                  <button
-                    className="ghost"
-                    style={{ width: "100%", justifyContent: "flex-start", padding: "8px", fontSize: "13px" }}
-                    onClick={() => {
-                      setUserMenuOpen(false);
-                      navigate("/admin/audit-logs");
-                    }}
-                  >
-                    <Settings size={15} />
-                    {t("nav.settings", "Cài đặt")}
-                  </button>
                   <button
                     className="ghost danger"
                     style={{ width: "100%", justifyContent: "flex-start", padding: "8px", fontSize: "13px" }}

@@ -2,6 +2,8 @@
   "brand": "Homestay",
   "adminConsole": "ADMIN CONSOLE",
   "nav": {
+    "openMenu": "Mở menu điều hướng",
+    "closeMenu": "Đóng menu điều hướng",
     "dashboard": "Tổng quan",
     "calendar": "Lịch đặt phòng",
     "cleaning": "Dọn phòng",
@@ -12,8 +14,7 @@
     "payments": "Thanh toán",
     "users": "Người dùng",
     "analytics": "Phân tích",
-    "auditLogs": "Nhật ký hệ thống",
-    "settings": "Cài đặt"
+    "auditLogs": "Nhật ký hệ thống"
   },
   "common": {
     "search": "Tìm kiếm",
@@ -141,7 +142,7 @@
     "bookings": "Đặt phòng trong khoảng",
     "occupancy": "Công suất",
     "activeRooms": "Phòng đang hoạt động",
-    "vsLastMonth": "so với tháng trước",
+    "occupancyBasis": "Giờ đã đặt / tổng giờ phòng hoạt động",
     "thisMonth": "tháng này",
     "online": "phòng online",
     "revenueChart": "Doanh thu",
@@ -361,6 +362,11 @@
     "hourlyPrice": "Giá theo giờ",
     "dailyPrice": "Giá theo ngày"
   },
+  "notifications": {
+    "markAllRead": "Đánh dấu tất cả đã đọc",
+    "loadError": "Không tải được thông báo.",
+    "empty": "Không có thông báo mới"
+  },
   "bookingChart": {
     "title": "Theo dõi booking theo ngày",
     "subtitle": "14 ngày gần nhất · theo trạng thái booking",
@@ -371,6 +377,28 @@
     "roomFilter": "Phòng",
     "allRooms": "Tất cả phòng",
     "ganttLabel": "Lịch đặt phòng dạng Gantt",
+    "activeRooms": "{{count}} phòng đang hoạt động",
+    "legendTitle": "Màu trạng thái",
+    "legendUnpaid": "Xám · Chưa thanh toán",
+    "legendPaid": "Xanh lá · Đã thanh toán",
+    "legendOverdue": "Cam · Quá giờ trả phòng, chưa dọn",
+    "overdue": "Quá giờ, chưa dọn",
+    "guest": "Khách",
+    "scrollHint": "Cuộn để xem lịch · Chọn đơn để xem chi tiết",
+    "previous": "Trước",
+    "next": "Sau",
+    "panBack": "Lùi thời gian",
+    "panForward": "Tiến thời gian",
+    "jumpToNow": "Về thời điểm hiện tại",
+    "zoomIn": "Phóng to",
+    "zoomOut": "Thu nhỏ",
+    "fitRange": "Xem trọn khoảng ngày",
+    "lockRange": "Khóa khoảng tìm kiếm",
+    "unlockRange": "Mở rộng tự do",
+    "lockedHint": "Bấm để di chuyển ngoài khoảng ngày đã chọn",
+    "unlockedHint": "Bấm để giới hạn lịch trong khoảng ngày đã chọn",
+    "fullscreen": "Toàn màn hình",
+    "exitFullscreen": "Thoát toàn màn hình",
     "noRooms": "Không có phòng phù hợp với bộ lọc.",
     "analyticsSubtitle": "30 ngày gần nhất · dùng dữ liệu booking đã tải",
     "confirmed": "Đã xác nhận",

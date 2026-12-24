@@ -12,5 +12,9 @@ i18n.use(initReactI18next).init({
   fallbackLng: "vi",
   interpolation: { escapeValue: false },
 });
-i18n.on("languageChanged", (lng) => localStorage.setItem("language", lng));
+document.documentElement.lang = i18n.resolvedLanguage || i18n.language;
+i18n.on("languageChanged", (lng) => {
+  localStorage.setItem("language", lng);
+  document.documentElement.lang = lng;
+});
 export default i18n;
