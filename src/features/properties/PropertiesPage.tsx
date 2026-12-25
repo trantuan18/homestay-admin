@@ -96,9 +96,6 @@ export function PropertiesPage() {
       remove.mutate(p.id);
   };
 
-  if (q.isLoading) return <Loading />;
-  if (q.isError)
-    return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
 
   return (
     <>
@@ -151,7 +148,9 @@ export function PropertiesPage() {
           </span>
         </div>
 
-        <div className="table-wrap">
+        {q.isLoading ? <Loading /> : q.isError ? (
+          <ErrorState error={q.error} onRetry={() => q.refetch()} />
+        ) : <div className="table-wrap">
           <table>
             <thead>
               <tr>
@@ -234,7 +233,7 @@ export function PropertiesPage() {
               )}
             </tbody>
           </table>
-        </div>
+        </div>}
 
         {(q.data?.total ?? 0) > pageSize && (
           <div className="toolbar pagination">
@@ -344,7 +343,7 @@ function PropertyForm({
           <span>{t("form.name", "Tên cơ sở lưu trú")} *</span>
           <input
             required
-            autoFocus
+            data-initial-focus
             value={form.name}
             onChange={(e) => set("name", e.target.value)}
             placeholder={t("form.namePlaceholder", "Nhập tên cơ sở")}

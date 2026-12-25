@@ -529,9 +529,6 @@ export function BookingsPage() {
     }
     createBooking.mutate();
   };
-  if (q.isLoading) return <Loading />;
-  if (q.isError)
-    return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   return (
     <>
       <PageHead title={t("nav.bookings")} desc={t("management.bookingsDesc")} />
@@ -628,7 +625,9 @@ export function BookingsPage() {
             {t("dashboard.createBooking")}
           </button>
         </div>
-        <div className="table-wrap bookings-table">
+        {q.isLoading ? <Loading /> : q.isError ? (
+          <ErrorState error={q.error} onRetry={() => q.refetch()} />
+        ) : <div className="table-wrap bookings-table">
           <table>
             <thead>
               <tr>
@@ -813,7 +812,7 @@ export function BookingsPage() {
               )}
             </tbody>
           </table>
-        </div>
+        </div>}
       </div>
       <Modal
         open={createOpen}
@@ -1573,7 +1572,7 @@ export function BookingsPage() {
             <label className="span-2">
               <span>Số tiền đã thanh toán (VNĐ)</span>
               <MoneyInput
-                autoFocus
+                data-initial-focus
                 value={partialPayTarget.amount}
                 onChange={(val) =>
                   setPartialPayTarget((prev) => (prev ? { ...prev, amount: val } : null))

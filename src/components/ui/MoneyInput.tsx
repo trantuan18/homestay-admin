@@ -32,6 +32,7 @@ export function MoneyInput({
   placeholder = "0",
   className = "",
   style,
+  onKeyDown,
   ...rest
 }: MoneyInputProps) {
   const numericValue =
@@ -54,7 +55,7 @@ export function MoneyInput({
     const formatted = accepted ? (allowEmpty && amount === 0 ? "" : currencyFormatter.format(amount)) : displayValue;
     if (raw !== formatted) {
       input.value = formatted;
-      const nextCaret = caretAfterDigits(formatted, precedingDigits);
+      const nextCaret = raw === "" ? formatted.length : caretAfterDigits(formatted, precedingDigits);
       input.setSelectionRange(nextCaret, nextCaret);
     }
     if (accepted) onChange(amount);
@@ -70,6 +71,21 @@ export function MoneyInput({
         value={displayValue}
         placeholder={placeholder}
         onChange={handleChange}
+        onKeyDown={(event) => {
+          onKeyDown?.(event);
+          if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
+          const input = event.currentTarget;
+          const caret = input.selectionStart;
+          if (caret === null || caret !== input.selectionEnd) return;
+
+          // Skip the grouping separator so the native key action deletes a digit.
+          if (event.key === "Backspace" && input.value[caret - 1] === ".") {
+            input.setSelectionRange(caret - 1, caret - 1);
+          }
+          if (event.key === "Delete" && input.value[caret] === ".") {
+            input.setSelectionRange(caret + 1, caret + 1);
+          }
+        }}
       />
       {currency && <span aria-hidden="true" className="money-input-suffix">{currency}</span>}
     </div>

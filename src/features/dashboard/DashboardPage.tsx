@@ -302,11 +302,7 @@ export function DashboardPage({ calendarOnly = false }: { calendarOnly?: boolean
     [bookings.data?.data, visibleRoomIds, search],
   );
 
-  if (!calendarOnly && q.isLoading) return <Loading />;
-  if (!calendarOnly && q.isError)
-    return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
-
-  const d = calendarOnly ? undefined : q.data;
+  const d = calendarOnly || q.isError ? undefined : q.data;
   const occupancy = d?.room_occupancy_percent ?? null;
   const occupancyLabel = occupancy === null ? "—" : `${occupancy}%`;
 
@@ -408,6 +404,11 @@ export function DashboardPage({ calendarOnly = false }: { calendarOnly?: boolean
           </button>
         </div>
       </div>
+
+      {!calendarOnly && q.isLoading && <Loading />}
+      {!calendarOnly && q.isError && (
+        <ErrorState error={q.error} onRetry={() => q.refetch()} />
+      )}
 
       {/* STATS OVERVIEW */}
       {d && <div className="stats" role="region" aria-label={t("dashboard.stats")}>
@@ -997,7 +998,7 @@ export function DashboardPage({ calendarOnly = false }: { calendarOnly?: boolean
             <label className="span-2">
               <span>Số tiền đã thanh toán (VNĐ)</span>
               <MoneyInput
-                autoFocus
+                data-initial-focus
                 value={partialPayTarget.amount}
                 onChange={(val) =>
                   setPartialPayTarget((prev) => (prev ? { ...prev, amount: val } : null))

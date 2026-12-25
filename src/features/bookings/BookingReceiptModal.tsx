@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useModalDismiss } from "../../components/ui/use-modal-dismiss";
+import { Title as DialogTitle } from "@radix-ui/react-dialog";
+import { ModalFrame } from "../../components/ui/Modal";
 import { Printer, X, CheckCircle2, Clock, QrCode, Copy, Check, ShieldCheck, Building2 } from "lucide-react";
 import type { Booking } from "../../types/api";
 import { formatVND } from "../../utils/format";
@@ -17,7 +18,6 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
   const { t } = useTranslation();
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
-  useModalDismiss(Boolean(booking), onClose);
   const hasCheckoutSurcharge = Number(booking?.checkout_surcharge) > 0;
   const history = useQuery({
     queryKey: ["admin-payment-history", booking?.id],
@@ -77,9 +77,11 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
     "Khách lẻ (Chưa cập nhật tên)";
 
   return (
-    <div
-      className="modal-backdrop"
-      style={{
+    <ModalFrame
+      open
+      onClose={onClose}
+      className="receipt-modal-container"
+      overlayStyle={{
         position: "fixed",
         inset: 0,
         zIndex: 9999,
@@ -91,26 +93,20 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
         padding: "16px",
         overflowY: "auto",
       }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+      style={{
+        background: "var(--color-surface)",
+        color: "var(--color-text)",
+        border: "1px solid var(--color-border)",
+        borderRadius: "18px",
+        width: "100%",
+        maxWidth: "860px",
+        maxHeight: "94vh",
+        display: "flex",
+        flexDirection: "column",
+        boxShadow: "var(--color-modal-shadow, 0 25px 50px -12px rgba(0, 0, 0, 0.35))",
+        overflow: "hidden",
       }}
     >
-      <div
-        className="receipt-modal-container"
-        style={{
-          background: "var(--color-surface)",
-          color: "var(--color-text)",
-          border: "1px solid var(--color-border)",
-          borderRadius: "18px",
-          width: "100%",
-          maxWidth: "860px",
-          maxHeight: "94vh",
-          display: "flex",
-          flexDirection: "column",
-          boxShadow: "var(--color-modal-shadow, 0 25px 50px -12px rgba(0, 0, 0, 0.35))",
-          overflow: "hidden",
-        }}
-      >
         {/* Modal Action Header (hidden on print) */}
         <div
           className="no-print"
@@ -125,7 +121,7 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
         >
           <div style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: 700, fontSize: "14px", color: "var(--color-text)" }}>
             <Printer size={18} color="var(--color-primary-text)" />
-            <span>Biên lai đặt phòng & Thanh toán (Receipt)</span>
+            <DialogTitle asChild><span>Biên lai đặt phòng & Thanh toán (Receipt)</span></DialogTitle>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
             <button
@@ -704,7 +700,6 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
             </p>
           </div>
         </div>
-      </div>
 
       {/* Embedded responsive & print CSS */}
       <style>{`
@@ -764,6 +759,6 @@ export function BookingReceiptModal({ booking, onClose }: Props) {
           }
         }
       `}</style>
-    </div>
+    </ModalFrame>
   );
 }

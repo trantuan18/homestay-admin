@@ -19,6 +19,7 @@ export function CleaningPage() {
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const [day, setDay] = useState(() => dateKey(new Date()));
+  const [isDateIncomplete, setIsDateIncomplete] = useState(false);
   const [propertyId, setPropertyId] = useState("");
   const [filter, setFilter] = useState<"ALL" | CleaningStatus>("ALL");
   const dayStart = parseISO(day);
@@ -107,11 +108,14 @@ export function CleaningPage() {
               <input
                 id="cleaning-date"
                 type="date"
-                value={day}
+                value={isDateIncomplete ? "" : day}
                 onChange={(event) => {
                   const value = event.target.value;
-                  if (value && Number.isFinite(parseISO(value).getTime())) setDay(value);
+                  const valid = Boolean(value) && Number.isFinite(parseISO(value).getTime());
+                  setIsDateIncomplete(!valid);
+                  if (valid) setDay(value);
                 }}
+                onBlur={() => setIsDateIncomplete(false)}
               />
               <button
                 type="button"

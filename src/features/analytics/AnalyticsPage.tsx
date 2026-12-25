@@ -132,11 +132,7 @@ export function AnalyticsPage() {
     return map;
   }, [propertiesQuery.data, properties]);
 
-  if (q.isLoading) return <Loading />;
-  if (q.isError)
-    return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
-
-  return (
+  const filters = (
     <>
       <div className="page-head">
         <div>
@@ -219,6 +215,11 @@ export function AnalyticsPage() {
         </div>
       </div>
 
+    </>
+  );
+
+  const results = (
+    <>
       {/* KPI METRIC CARDS */}
       <div className="stats">
         <div className="stat">
@@ -502,6 +503,15 @@ export function AnalyticsPage() {
           )}
         </div>
       </div>
+    </>
+  );
+
+  return (
+    <>
+      {filters}
+      {q.isLoading ? <Loading /> : q.isError ? (
+        <ErrorState error={q.error} onRetry={() => q.refetch()} />
+      ) : results}
     </>
   );
 }

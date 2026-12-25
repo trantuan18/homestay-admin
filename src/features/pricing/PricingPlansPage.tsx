@@ -20,11 +20,23 @@ import { Modal } from "../../components/ui/Modal";
 import { MoneyInput } from "../../components/ui/MoneyInput";
 import { apiError } from "../../services/http";
 
-const defaultFormData: Partial<PricingPlan> = {
+type HourlyComboDraft = Omit<HourlyCombo, "hours"> & { hours: string };
+type PricingPlanDraft = Omit<Partial<PricingPlan>,
+  "hourly_first_hours" | "standard_guest_count" | "flexible_rate_percent" | "hourly_combos"
+> & {
+  hourly_first_hours: string;
+  standard_guest_count: string;
+  flexible_rate_percent: string;
+  hourly_combos?: HourlyComboDraft[];
+};
+
+const clockPattern = "(?:[01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9])?";
+
+const defaultFormData: PricingPlanDraft = {
   name: "",
   description: "",
   is_default: false,
-  hourly_first_hours: 2,
+  hourly_first_hours: "2",
   hourly_first_price: 259000,
   hourly_next_price: 69000,
   combo_4h_price: 359000,
@@ -40,16 +52,16 @@ const defaultFormData: Partial<PricingPlan> = {
   daily_check_out: "11:00",
   daily_weekday_price: 609000,
   daily_weekend_price: 699000,
-  standard_guest_count: 2,
+  standard_guest_count: "2",
   extra_guest_fee: 100000,
   holiday_surcharge: 100000,
-  flexible_rate_percent: 0,
+  flexible_rate_percent: "0",
 };
 
 import { formatVND } from "../../utils/format";
 
-const makeTwoHourCombo = (plan: Partial<PricingPlan>): HourlyCombo => ({
-  hours: 2,
+const makeTwoHourCombo = (plan: PricingPlanDraft): HourlyComboDraft => ({
+  hours: "2",
   start_time: "09:00",
   end_time: "18:00",
   price: plan.hourly_first_price ?? 259000,
@@ -62,10 +74,10 @@ export function PricingPlansPage() {
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<PricingPlan | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
-  const [formData, setFormData] = useState<Partial<PricingPlan>>(defaultFormData);
+  const [formData, setFormData] = useState<PricingPlanDraft>(defaultFormData);
   const combosEnabled = formData.hourly_combos_enabled !== false;
   const combos = formData.hourly_combos ?? [];
-  const changeCombo = (index: number, changes: Partial<HourlyCombo>) =>
+  const changeCombo = (index: number, changes: Partial<HourlyComboDraft>) =>
     setFormData((current) => ({
       ...current,
       hourly_combos: current.hourly_combos?.map((combo, i) => i === index ? { ...combo, ...changes } : combo),
@@ -144,7 +156,13 @@ export function PricingPlansPage() {
 
   const startEdit = (plan: PricingPlan) => {
     setEditing(plan);
-    setFormData(plan);
+    setFormData({
+      ...plan,
+      hourly_first_hours: String(plan.hourly_first_hours ?? defaultFormData.hourly_first_hours),
+      standard_guest_count: String(plan.standard_guest_count ?? defaultFormData.standard_guest_count),
+      flexible_rate_percent: String(plan.flexible_rate_percent ?? defaultFormData.flexible_rate_percent),
+      hourly_combos: plan.hourly_combos?.map((combo) => ({ ...combo, hours: String(combo.hours) })),
+    });
     setModalOpen(true);
   };
 
@@ -502,13 +520,20 @@ export function PricingPlansPage() {
               return;
             }
             const minute = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
-            if (combos.some((combo) => !combo.start_time || !combo.end_time ||
+            const hourlyCombos = formData.hourly_combos?.map((combo) => ({ ...combo, hours: Number(combo.hours) }));
+            if (hourlyCombos?.some((combo) => !combo.start_time || !combo.end_time ||
               combo.hours < 0.25 || combo.hours > 23.75 || !Number.isInteger(combo.hours * 4) ||
               (minute(combo.end_time) - minute(combo.start_time) + 1440) % 1440 < combo.hours * 60)) {
               toast.error("Khung giờ phải đủ dài để áp dụng số giờ của combo.");
               return;
             }
-            saveMutation.mutate(formData);
+            saveMutation.mutate({
+              ...formData,
+              hourly_first_hours: Number(formData.hourly_first_hours || defaultFormData.hourly_first_hours),
+              standard_guest_count: Number(formData.standard_guest_count),
+              flexible_rate_percent: Number(formData.flexible_rate_percent),
+              hourly_combos: hourlyCombos,
+            });
           }}
         >
           {/* Section 1: Thông tin cơ bản */}
@@ -519,6 +544,7 @@ export function PricingPlansPage() {
             <span>Tên bảng giá *</span>
             <input
               required
+              data-initial-focus
               value={formData.name || ""}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               placeholder="Ví dụ: Bảng giá tiêu chuẩn, Bảng giá mùa lễ..."
@@ -551,9 +577,9 @@ export function PricingPlansPage() {
                   step="1"
                   min="-100"
                   max="500"
-                  value={formData.flexible_rate_percent ?? 0}
+                  value={formData.flexible_rate_percent}
                   onChange={(e) =>
-                    setFormData({ ...formData, flexible_rate_percent: Number(e.target.value) })
+                    setFormData({ ...formData, flexible_rate_percent: e.target.value })
                   }
                   style={{ width: "120px", fontWeight: "bold" }}
                 />
@@ -591,8 +617,9 @@ export function PricingPlansPage() {
             <input
               type="number"
               min="1"
-              value={formData.hourly_first_hours ?? 2}
-              onChange={(e) => setFormData({ ...formData, hourly_first_hours: Number(e.target.value) })}
+              required
+              value={formData.hourly_first_hours}
+              onChange={(e) => setFormData({ ...formData, hourly_first_hours: e.target.value })}
             />
           </label>
           <label>
@@ -662,8 +689,8 @@ export function PricingPlansPage() {
                   </div>
                   <label>
                     <span>Số giờ trong combo</span>
-                    <input type="number" required min="0.25" max="23.75" step="0.25" value={combo.hours || ""}
-                      onChange={(e) => changeCombo(index, { hours: Number(e.target.value) })} />
+                    <input type="number" required min="0.25" max="23.75" step="0.25" value={combo.hours}
+                      onChange={(e) => changeCombo(index, { hours: e.target.value })} />
                   </label>
                   <label>
                     <span>Giá combo (₫)</span>
@@ -703,7 +730,9 @@ export function PricingPlansPage() {
           <label>
             <span>Khung giờ nhận phòng</span>
             <input
-              value={formData.overnight_check_in || "22:00"}
+              required
+              pattern={clockPattern}
+              value={formData.overnight_check_in ?? "22:00"}
               onChange={(e) => setFormData({ ...formData, overnight_check_in: e.target.value })}
               placeholder="22:00"
             />
@@ -711,7 +740,9 @@ export function PricingPlansPage() {
           <label>
             <span>Khung giờ trả phòng</span>
             <input
-              value={formData.overnight_check_out || "09:00"}
+              required
+              pattern={clockPattern}
+              value={formData.overnight_check_out ?? "09:00"}
               onChange={(e) => setFormData({ ...formData, overnight_check_out: e.target.value })}
               placeholder="09:00"
             />
@@ -738,7 +769,9 @@ export function PricingPlansPage() {
           <label>
             <span>Khung giờ nhận phòng</span>
             <input
-              value={formData.daily_check_in || "14:00"}
+              required
+              pattern={clockPattern}
+              value={formData.daily_check_in ?? "14:00"}
               onChange={(e) => setFormData({ ...formData, daily_check_in: e.target.value })}
               placeholder="14:00"
             />
@@ -746,7 +779,9 @@ export function PricingPlansPage() {
           <label>
             <span>Khung giờ trả phòng</span>
             <input
-              value={formData.daily_check_out || "11:00"}
+              required
+              pattern={clockPattern}
+              value={formData.daily_check_out ?? "11:00"}
               onChange={(e) => setFormData({ ...formData, daily_check_out: e.target.value })}
               placeholder="11:00"
             />
@@ -775,8 +810,9 @@ export function PricingPlansPage() {
             <input
               type="number"
               min="1"
-              value={formData.standard_guest_count ?? 2}
-              onChange={(e) => setFormData({ ...formData, standard_guest_count: Number(e.target.value) })}
+              required
+              value={formData.standard_guest_count}
+              onChange={(e) => setFormData({ ...formData, standard_guest_count: e.target.value })}
             />
           </label>
           <label>
