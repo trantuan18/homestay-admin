@@ -65,7 +65,7 @@ export function RoomsPage() {
     day_of_week: null as number | null,
     start_time: "",
     end_time: "",
-    min_duration_minutes: null as number | null,
+    min_duration_minutes: "",
     max_duration_minutes: null as number | null,
     priority: 1,
     active: true,
@@ -181,7 +181,7 @@ export function RoomsPage() {
         day_of_week: pricingForm.day_of_week,
         start_time: pricingForm.start_time || null,
         end_time: pricingForm.end_time || null,
-        min_duration_minutes: pricingForm.min_duration_minutes,
+        min_duration_minutes: pricingForm.min_duration_minutes === "" ? null : Number(pricingForm.min_duration_minutes),
         max_duration_minutes: pricingForm.max_duration_minutes,
         priority: Number(pricingForm.priority) || 1,
         active: pricingForm.active,
@@ -195,7 +195,7 @@ export function RoomsPage() {
         day_of_week: null,
         start_time: "",
         end_time: "",
-        min_duration_minutes: null,
+        min_duration_minutes: "",
         max_duration_minutes: null,
         priority: 1,
         active: true,
@@ -823,12 +823,11 @@ export function RoomsPage() {
                         <input
                           type="number"
                           placeholder="Tùy chọn"
-                          value={pricingForm.min_duration_minutes ?? ""}
+                          value={pricingForm.min_duration_minutes}
                           onChange={(e) =>
                             setPricingForm({
                               ...pricingForm,
-                              min_duration_minutes:
-                                e.target.value === "" ? null : Number(e.target.value),
+                              min_duration_minutes: e.target.value,
                             })
                           }
                         />

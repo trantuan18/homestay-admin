@@ -30,7 +30,33 @@ type PricingPlanDraft = Omit<Partial<PricingPlan>,
   hourly_combos?: HourlyComboDraft[];
 };
 
-const clockPattern = "(?:[01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9])?";
+const hourOptions = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, "0"));
+const minuteOptions = Array.from({ length: 60 }, (_, minute) => String(minute).padStart(2, "0"));
+
+function PricingTimeSelect({ label, value, onChange }: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const [hour, minute, second] = value.split(":");
+  const seconds = second === undefined ? "" : `:${second}`;
+
+  return (
+    <fieldset className="pricing-time">
+      <legend>{label}</legend>
+      <div className="pricing-time-selects">
+        <select aria-label={`${label} – giờ`} value={hour}
+          onChange={(event) => onChange(`${event.target.value}:${minute}${seconds}`)}>
+          {hourOptions.map((option) => <option key={option} value={option}>{option} giờ</option>)}
+        </select>
+        <select aria-label={`${label} – phút`} value={minute}
+          onChange={(event) => onChange(`${hour}:${event.target.value}${seconds}`)}>
+          {minuteOptions.map((option) => <option key={option} value={option}>{option} phút</option>)}
+        </select>
+      </div>
+    </fieldset>
+  );
+}
 
 const defaultFormData: PricingPlanDraft = {
   name: "",
@@ -696,16 +722,10 @@ export function PricingPlansPage() {
                     <span>Giá combo (₫)</span>
                     <MoneyInput value={combo.price} onChange={(price) => changeCombo(index, { price })} />
                   </label>
-                  <label>
-                    <span>Khung giờ từ</span>
-                    <input type="time" required value={combo.start_time}
-                      onChange={(e) => changeCombo(index, { start_time: e.target.value })} />
-                  </label>
-                  <label>
-                    <span>Khung giờ đến</span>
-                    <input type="time" required value={combo.end_time}
-                      onChange={(e) => changeCombo(index, { end_time: e.target.value })} />
-                  </label>
+                  <PricingTimeSelect label="Khung giờ từ" value={combo.start_time}
+                    onChange={(start_time) => changeCombo(index, { start_time })} />
+                  <PricingTimeSelect label="Khung giờ đến" value={combo.end_time}
+                    onChange={(end_time) => changeCombo(index, { end_time })} />
                   <label>
                     <span>Giá mỗi giờ tiếp theo (₫/giờ)</span>
                     <MoneyInput value={combo.next_hour_price} onChange={(next_hour_price) => changeCombo(index, { next_hour_price })} />
@@ -727,26 +747,10 @@ export function PricingPlansPage() {
           <div className="span-2 pricing-form-heading">
             3. GIÁ QUA ĐÊM (Mặc định 22h – 9h)
           </div>
-          <label>
-            <span>Khung giờ nhận phòng</span>
-            <input
-              required
-              pattern={clockPattern}
-              value={formData.overnight_check_in ?? "22:00"}
-              onChange={(e) => setFormData({ ...formData, overnight_check_in: e.target.value })}
-              placeholder="22:00"
-            />
-          </label>
-          <label>
-            <span>Khung giờ trả phòng</span>
-            <input
-              required
-              pattern={clockPattern}
-              value={formData.overnight_check_out ?? "09:00"}
-              onChange={(e) => setFormData({ ...formData, overnight_check_out: e.target.value })}
-              placeholder="09:00"
-            />
-          </label>
+          <PricingTimeSelect label="Khung giờ nhận phòng" value={formData.overnight_check_in ?? "22:00"}
+            onChange={(overnight_check_in) => setFormData({ ...formData, overnight_check_in })} />
+          <PricingTimeSelect label="Khung giờ trả phòng" value={formData.overnight_check_out ?? "09:00"}
+            onChange={(overnight_check_out) => setFormData({ ...formData, overnight_check_out })} />
           <label>
             <span>Giá qua đêm T2 – T5 (₫)</span>
             <MoneyInput
@@ -766,26 +770,10 @@ export function PricingPlansPage() {
           <div className="span-2 pricing-form-heading">
             4. COMBO NGÀY ĐÊM (Mặc định 14h – 11h)
           </div>
-          <label>
-            <span>Khung giờ nhận phòng</span>
-            <input
-              required
-              pattern={clockPattern}
-              value={formData.daily_check_in ?? "14:00"}
-              onChange={(e) => setFormData({ ...formData, daily_check_in: e.target.value })}
-              placeholder="14:00"
-            />
-          </label>
-          <label>
-            <span>Khung giờ trả phòng</span>
-            <input
-              required
-              pattern={clockPattern}
-              value={formData.daily_check_out ?? "11:00"}
-              onChange={(e) => setFormData({ ...formData, daily_check_out: e.target.value })}
-              placeholder="11:00"
-            />
-          </label>
+          <PricingTimeSelect label="Khung giờ nhận phòng" value={formData.daily_check_in ?? "14:00"}
+            onChange={(daily_check_in) => setFormData({ ...formData, daily_check_in })} />
+          <PricingTimeSelect label="Khung giờ trả phòng" value={formData.daily_check_out ?? "11:00"}
+            onChange={(daily_check_out) => setFormData({ ...formData, daily_check_out })} />
           <label>
             <span>Combo ngày đêm T2 – T5 (₫)</span>
             <MoneyInput

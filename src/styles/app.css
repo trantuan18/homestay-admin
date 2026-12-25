@@ -1556,6 +1556,28 @@ button {
 .pricing-form-heading:not(:first-child) {
   margin-top: 10px;
 }
+.pricing-time {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.pricing-time legend {
+  margin-bottom: 7px;
+  padding: 0;
+  color: var(--color-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.pricing-time-selects {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.pricing-time-selects select {
+  padding-inline: 8px 20px;
+  font-size: 13px;
+}
 .span-2 {
   grid-column: span 2;
 }
