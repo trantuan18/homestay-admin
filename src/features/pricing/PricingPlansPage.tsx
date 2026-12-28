@@ -380,7 +380,10 @@ export function PricingPlansPage() {
                       {plan.hourly_combos_enabled === false ? <span className="muted">Không áp dụng combo giờ lẻ</span> :
                        plan.hourly_combos ? plan.hourly_combos.map((combo, i) => (
                         <div key={i}>
-                          <b>{combo.hours} giờ · {formatVND(combo.price)}</b>
+                          <b>{combo.kind === "DAYTIME" ? "Combo ban ngày" : `${combo.hours} giờ`}</b>
+                          {combo.weekend_price === undefined
+                            ? <span> · {formatVND(combo.price)}</span>
+                            : <div>T2–T5 {formatVND(combo.price)} · T6–CN {formatVND(combo.weekend_price)}</div>}
                           <div className="muted">{combo.start_time}–{combo.end_time} · {formatVND(combo.next_hour_price)}/giờ tiếp theo</div>
                         </div>
                       )) : <>
@@ -708,7 +711,7 @@ export function PricingPlansPage() {
             <div className="span-2 form-grid">
               {combos.map((combo, index) => (
                 <fieldset className="span-2 form-grid" key={index} style={{ minWidth: 0, margin: 0, border: "1px solid var(--color-border)", borderRadius: 8 }}>
-                  <legend>Combo {combo.hours || "—"} giờ</legend>
+                  <legend>{combo.kind === "DAYTIME" ? "Combo ban ngày" : `Combo ${combo.hours || "—"} giờ`}</legend>
                   <div className="span-2" style={{ display: "flex", justifyContent: "flex-end" }}>
                     <button className="ghost" type="button" aria-label={`Xóa khung giờ lẻ ${index + 1}`}
                       onClick={() => removeCombo(index)}><Trash2 size={15} /> Xóa khung giờ lẻ</button>
@@ -719,9 +722,16 @@ export function PricingPlansPage() {
                       onChange={(e) => changeCombo(index, { hours: e.target.value })} />
                   </label>
                   <label>
-                    <span>Giá combo (₫)</span>
+                    <span>{formData.pricing_policy ? "Giá combo T2–T5 (₫)" : "Giá combo (₫)"}</span>
                     <MoneyInput value={combo.price} onChange={(price) => changeCombo(index, { price })} />
                   </label>
+                  {(formData.pricing_policy || combo.weekend_price !== undefined) && (
+                    <label>
+                      <span>Giá combo T6–CN (₫)</span>
+                      <MoneyInput allowEmpty value={combo.weekend_price}
+                        onChange={(weekend_price) => changeCombo(index, { weekend_price })} />
+                    </label>
+                  )}
                   <PricingTimeSelect label="Khung giờ từ" value={combo.start_time}
                     onChange={(start_time) => changeCombo(index, { start_time })} />
                   <PricingTimeSelect label="Khung giờ đến" value={combo.end_time}
@@ -738,7 +748,9 @@ export function PricingPlansPage() {
                 })}>
                 <Plus size={15} /> Thêm combo giờ lẻ
               </button>
-              {combos.length > 0 && <small className="span-2 muted">Booking cần nằm trọn trong khung giờ. Nếu khớp nhiều combo, hệ thống chọn combo có số giờ dài nhất và làm tròn phần vượt lên giờ tiếp theo.</small>}
+              {combos.length > 0 && <small className="span-2 muted">{formData.pricing_policy
+                ? "Hệ thống chọn mức giá thấp nhất trong các gói đủ điều kiện. Ca chưa chốt quy tắc cần báo giá thủ công."
+                : "Booking cần nằm trọn trong khung giờ. Nếu khớp nhiều combo, hệ thống chọn combo có số giờ dài nhất và làm tròn phần vượt lên giờ tiếp theo."}</small>}
               {formData.hourly_combos === undefined && <small className="span-2 muted">Thêm combo tùy chỉnh sẽ thay các combo giờ lẻ có sẵn của bảng giá.</small>}
             </div>
           )}

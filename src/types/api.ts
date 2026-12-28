@@ -59,10 +59,12 @@ export interface Property {
 }
 
 export interface HourlyCombo {
+  kind?: "DAYTIME";
   hours: number;
   start_time: string;
   end_time: string;
   price: number;
+  weekend_price?: number;
   next_hour_price: number;
 }
 
@@ -71,6 +73,8 @@ export interface PricingPlan {
   name: string;
   description?: string;
   is_default?: boolean;
+  pricing_policy?: "NOIR_ROOM_201";
+  holiday_calendar?: { from: string; through: string; dates: string[] };
   hourly_first_hours: number;
   hourly_fallback_enabled?: boolean;
   hourly_first_price: number;

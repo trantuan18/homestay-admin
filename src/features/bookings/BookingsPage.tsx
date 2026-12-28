@@ -378,7 +378,9 @@ export function BookingsPage() {
     Number(priceEstimate.data.data.voucher_value) === voucher.value &&
     priceEstimate.data.data.voucher_amount != null
   );
-  const estimate = bookingForm.end_at && !keepSavedPrice ? priceEstimate.data?.data : undefined;
+  const quoteError = priceEstimate.isError ? apiError(priceEstimate.error) : "";
+  const manualQuote = quoteError.startsWith("Cần báo giá thủ công.");
+  const estimate = bookingForm.end_at && !keepSavedPrice && !manualQuote ? priceEstimate.data?.data : undefined;
   const updatingQuote = Boolean(quote && (!quoteIsCurrent || priceEstimate.isFetching || priceEstimate.isPlaceholderData));
   const selectedPriceReady = editing !== null ||
     (quoteIsCurrent && !updatingQuote && !priceEstimate.isError && Boolean(priceEstimate.data?.data));
@@ -387,7 +389,7 @@ export function BookingsPage() {
     invalidDates.start || invalidDates.end ? t("bookings.dateFormatHint") :
     !canCalculatePrice ? t("bookings.quoteNeedsDetails") :
     updatingQuote ? t("bookings.quoteUpdating") :
-    priceEstimate.isError ? `${t("bookings.quoteFailed")} (${apiError(priceEstimate.error)})` :
+    priceEstimate.isError ? (manualQuote ? quoteError : `${t("bookings.quoteFailed")} (${quoteError})`) :
     !voucherConfirmed ? t("voucher.unconfirmed") : "";
 
   const createBooking = useMutation({
